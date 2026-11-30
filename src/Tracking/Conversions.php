@@ -439,12 +439,16 @@ class Conversions extends Tracker {
 	 * @param array  $data       Event data.
 	 *
 	 * @throws Throwable|Exception If any exception during the request happen.|If response was not successful enough.
-	 * @return bool False when no ad account is configured, true after a successful dispatch.
+	 * @return bool False when the advertiser or access token is missing, true after a successful dispatch.
 	 */
 	private function send_request( string $event_name, array $data ) {
 		$ad_account_id = Pinterest_For_WooCommerce()::get_setting( 'tracking_advertiser' );
 		if ( empty( $ad_account_id ) ) {
 			Logger::log( 'Skipping Pinterest Conversions API event ' . $event_name . ': no ad account (tracking_advertiser) is configured.', 'debug', 'conversions' );
+			return false;
+		}
+		if ( empty( APIV5::get_token()['access_token'] ) ) {
+			Logger::log( 'Skipping Pinterest Conversions API event ' . $event_name . ': no access token is available.', 'debug', 'conversions' );
 			return false;
 		}
 

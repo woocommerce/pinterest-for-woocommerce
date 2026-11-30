@@ -2,10 +2,12 @@
 
 namespace Automattic\WooCommerce\Pinterest\Tracking;
 
+use Automattic\WooCommerce\Pinterest\API\Base;
 use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Tracking;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\User;
 use Pinterest_For_Woocommerce;
+use ReflectionProperty;
 use WP_UnitTestCase;
 
 /**
@@ -15,7 +17,26 @@ use WP_UnitTestCase;
  */
 class ConversionsTest extends WP_UnitTestCase {
 
+	/** @var ReflectionProperty The API client's request-local cache. */
+	private $token_cache;
+
+	/** @var mixed The original token cache. */
+	private $original_token;
+
+	/** @return void */
+	public function setUp(): void {
+		parent::setUp();
+		$this->token_cache = new ReflectionProperty( Base::class, 'token' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$this->token_cache->setAccessible( true );
+		}
+		$this->original_token = $this->token_cache->getValue();
+		$this->token_cache->setValue( null, null );
+		Pinterest_For_Woocommerce::save_token_data( array( 'access_token' => 'test-access-token' ) );
+	}
+
 	public function tearDown(): void {
+		$this->token_cache->setValue( null, $this->original_token );
 		remove_all_filters( 'pre_http_request' );
 		Logger::$logger = null;
 		wp_set_current_user( 0 );
@@ -46,6 +67,7 @@ class ConversionsTest extends WP_UnitTestCase {
 					$url
 				);
 				$this->assertEquals( 'POST', $parsed_args['method'] );
+				$this->assertSame( 'Bearer test-access-token', $parsed_args['headers']['Authorization'] );
 
 				$body = json_decode( $parsed_args['body'], true );
 				// Time is dynamic, so we unset it.
@@ -136,6 +158,27 @@ class ConversionsTest extends WP_UnitTestCase {
 		$sent        = $conversions->track_event( Tracking::EVENT_PAGE_VISIT, new Data\None( 'event-id-123' ) );
 
 		$this->assertFalse( $sent );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
+	 * A configured advertiser with an empty OAuth token cannot dispatch an event.
+	 */
+	public function test_track_event_without_access_token_is_skipped() {
+		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'PFW-123456789' );
+		Pinterest_For_Woocommerce::save_token_data( array() );
+
+		$requests = 0;
+		add_filter(
+			'pre_http_request',
+			static function () use ( &$requests ) {
+				++$requests;
+				return new \WP_Error( 'pfw_test_blocked', 'An event with no access token reached the HTTP client.' );
+			}
+		);
+
+		$conversions = new Conversions( new User( 'ip', 'ua' ) );
+		$this->assertFalse( $conversions->track_event( Tracking::EVENT_PAGE_VISIT, new Data\None( 'event-id-123' ) ) );
 		$this->assertSame( 0, $requests );
 	}
 
