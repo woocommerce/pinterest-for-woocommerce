@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Prevent failed Pinterest reconnects from sending conversion events with missing credentials or an old advertiser.
