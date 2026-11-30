@@ -24,7 +24,7 @@ use WP_UnitTestCase;
 /**
  * Real migrations, save hooks and conversion payloads after database reload.
  *
- * @version 1.5.4
+ * @version x.x.x
  */
 class SavedDataTest extends WP_UnitTestCase {
 	/**
@@ -247,6 +247,7 @@ class SavedDataTest extends WP_UnitTestCase {
 	public function test_conversion_uses_reloaded_order_values( $storage ) {
 		update_option( 'woocommerce_custom_orders_table_enabled', $storage );
 		update_option( 'woocommerce_currency', 'EUR' );
+		Plugin::save_token_data( array( 'access_token' => 'test-access-token' ) );
 		Plugin::save_settings(
 			array(
 				'tracking_advertiser'    => 'merchant-advertiser',

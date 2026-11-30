@@ -2,16 +2,18 @@
 
 namespace Automattic\WooCommerce\Pinterest\Tracking;
 
+use Automattic\WooCommerce\Pinterest\API\Base;
 use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Tracking;
 use Pinterest_For_Woocommerce;
+use ReflectionProperty;
 use WC_Helper_Product;
 use WP_UnitTestCase;
 
 /**
  * Tests for cache-safe PageVisit tracking.
  *
- * @version 1.6.3
+ * @version x.x.x
  */
 class PageVisitTest extends WP_UnitTestCase {
 
@@ -29,11 +31,24 @@ class PageVisitTest extends WP_UnitTestCase {
 	 */
 	private $original_remote_address;
 
+	/** @var ReflectionProperty The API client's request-local cache. */
+	private $token_cache;
+
+	/** @var mixed The original token cache. */
+	private $original_token;
+
 	/**
 	 * Set up tracking settings and a human browser request.
 	 */
 	public function setUp(): void {
 		parent::setUp();
+		$this->token_cache = new ReflectionProperty( Base::class, 'token' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$this->token_cache->setAccessible( true );
+		}
+		$this->original_token = $this->token_cache->getValue();
+		$this->token_cache->setValue( null, null );
+		Pinterest_For_Woocommerce::save_token_data( array( 'access_token' => 'test-access-token' ) );
 
 		// Snapshot raw request values for verbatim restoration in tearDown.
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput
@@ -57,6 +72,7 @@ class PageVisitTest extends WP_UnitTestCase {
 	 * Restore request globals and filters.
 	 */
 	public function tearDown(): void {
+		$this->token_cache->setValue( null, $this->original_token );
 		$_POST          = array();
 		Logger::$logger = null;
 		remove_all_filters( 'pre_http_request' );
