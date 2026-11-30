@@ -10,6 +10,7 @@ namespace Automattic\WooCommerce\Pinterest\API;
 
 use Automattic\WooCommerce\Pinterest\Logger;
 use Pinterest_For_Woocommerce;
+use RuntimeException;
 use Throwable;
 use WP_HTTP_Response;
 use WP_REST_Request;
@@ -22,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Registers the endpoint to which we are returned to, after being authorized by Pinterest.
  *
  * @class   Auth
- * @version 1.6.0
+ * @version x.x.x
  */
 class Auth extends VendorAPI {
 
@@ -96,6 +97,7 @@ class Auth extends VendorAPI {
 	 *
 	 * @param WP_REST_Request $request The request.
 	 * @return void
+	 * @throws RuntimeException When validation fails, caught before redirecting.
 	 */
 	public function connect_callback( WP_REST_Request $request ) {
 
@@ -124,22 +126,41 @@ class Auth extends VendorAPI {
 		$token_string = base64_decode( $token_data ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 		$token_data   = (array) json_decode( urldecode( $token_string ) );
 
-		Pinterest_For_Woocommerce()::save_token_data( $token_data );
-
 		$info_string = base64_decode( $info ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 		$info_data   = (array) json_decode( urldecode( $info_string ) );
 		$features    = (array) ( $info_data['feature_flags'] ?? array() );
-
-		$this->apply_oauth_flow_features( $features );
-
 		unset( $info_data['feature_flags'] );
 
-		Pinterest_For_Woocommerce()::save_connection_info_data( $info_data );
-
-		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', $info_data['advertiser_id'] );
-		Pinterest_For_Woocommerce::save_setting( 'tracking_tag', $info_data['tag_id'] ?? '' );
+		$access_token  = $token_data['access_token'] ?? null;
+		$advertiser_id = $info_data['advertiser_id'] ?? null;
+		$stage         = 'validating the OAuth response';
 
 		try {
+			if ( ! is_string( $access_token ) || '' === $access_token || ! ( is_string( $advertiser_id ) || is_int( $advertiser_id ) ) || empty( $advertiser_id ) ) {
+				throw new RuntimeException( 'Missing or invalid OAuth access token or advertiser ID.' );
+			}
+
+			$stage = 'saving the access token';
+			Pinterest_For_Woocommerce::save_token_data( $token_data );
+			$saved_token = Pinterest_For_Woocommerce::get_access_token()['access_token'] ?? '';
+			if ( ! hash_equals( $access_token, (string) $saved_token ) ) {
+				throw new RuntimeException( 'The saved OAuth access token could not be verified.' );
+			}
+
+			$stage = 'saving the advertiser ID';
+			Pinterest_For_Woocommerce::save_connection_info_data( $info_data );
+			$saved_info       = Pinterest_For_Woocommerce::get_data( 'connection_info_data', true );
+			$saved_advertiser = $saved_info['advertiser_id'] ?? null;
+			if ( $advertiser_id !== $saved_advertiser ) {
+				throw new RuntimeException( 'The saved advertiser ID could not be verified.' );
+			}
+
+			$stage = 'saving OAuth settings';
+			$this->apply_oauth_flow_features( $features );
+			Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', $advertiser_id );
+			Pinterest_For_Woocommerce::save_setting( 'tracking_tag', $info_data['tag_id'] ?? '' );
+
+			$stage = 'running token_saved hooks';
 			/**
 			 * Actions to perform after getting the authorization token.
 			 *
@@ -147,6 +168,8 @@ class Auth extends VendorAPI {
 			 */
 			do_action( 'pinterest_for_woocommerce_token_saved' );
 		} catch ( Throwable $th ) {
+			// Exception messages can contain credentials returned by a third party.
+			Logger::log( sprintf( 'Pinterest OAuth setup failed while %1$s (%2$s at %3$s:%4$d).', $stage, get_class( $th ), wp_basename( $th->getFile() ), $th->getLine() ), 'error' );
 			$error = esc_html__( 'There was an error getting the account data. Please try again later.', 'pinterest-for-woocommerce' );
 			$this->log_error_and_redirect( $request, $error );
 		}
