@@ -202,6 +202,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$this->assertTrue( $this->dispatch_until_redirect( $request ) );
 		$this->assertSame( 'ai-1234567890', Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'track_conversions', true ) );
+		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'product_sync_enabled', true ) );
 	}
 
 	/**
@@ -215,6 +216,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 		Pinterest_For_Woocommerce::save_token_data( array( 'access_token' => 'old-token' ) );
 		Pinterest_For_Woocommerce::save_connection_info_data( array( 'advertiser_id' => 'old-advertiser' ) );
 		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'old-advertiser' );
+		Pinterest_For_Woocommerce::save_setting( 'tracking_tag', 'old-tag' );
 
 		$option_hook  = 'pre_update_option_' . PINTEREST_FOR_WOOCOMMERCE_DATA_NAME;
 		$retain_value = static function ( $data, $old_data ) use ( $key ) {
@@ -233,7 +235,8 @@ class AuthTest extends WP_Test_REST_TestCase {
 		}
 
 		$this->assertSame( $before_setup, did_action( 'pinterest_for_woocommerce_token_saved' ) );
-		$this->assertSame( 'old-advertiser', Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
+		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
+		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
 	}
 
 	/**
@@ -251,19 +254,24 @@ class AuthTest extends WP_Test_REST_TestCase {
 	 *
 	 * @dataProvider oauth_setup_outcomes
 	 * @param string $outcome How the setup hook ends.
-	 * @param string $expected_advertiser The advertiser exposed to conversion tracking.
 	 * @return void
 	 */
-	public function test_callback_saves_tracking_settings_after_successful_setup( $outcome, $expected_advertiser ) {
+	public function test_callback_saves_tracking_settings_after_successful_setup( $outcome ) {
 		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'old-advertiser' );
-		$advertiser_during_setup = null;
-		$setup                   = static function () use ( $outcome, &$advertiser_during_setup ) {
-			$advertiser_during_setup = Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true );
+		Pinterest_For_Woocommerce::save_setting( 'tracking_tag', 'old-tag' );
+		Pinterest_For_Woocommerce::save_setting( 'track_conversions_capi', true );
+		$settings_during_setup = array();
+		$setup                 = static function () use ( $outcome, &$settings_during_setup ) {
+			$settings_during_setup = array(
+				Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ),
+				Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ),
+				Pinterest_For_Woocommerce::get_setting( 'product_sync_enabled', true ),
+			);
 			if ( 'exception' === $outcome ) {
 				throw new RuntimeException( 'Simulated setup failure.' );
 			}
 			if ( 'cleared' === $outcome ) {
-				delete_option( PINTEREST_FOR_WOOCOMMERCE_DATA_NAME );
+				Pinterest_For_Woocommerce::reset_connection();
 			}
 		};
 		remove_all_actions( 'pinterest_for_woocommerce_token_saved' );
@@ -276,19 +284,58 @@ class AuthTest extends WP_Test_REST_TestCase {
 			remove_action( 'pinterest_for_woocommerce_token_saved', $setup );
 		}
 
-		$this->assertSame( 'old-advertiser', $advertiser_during_setup );
-		$this->assertSame( $expected_advertiser, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
-		$this->assertSame( 'success' === $outcome, Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ) );
+		$this->assertSame( array( false, false, true ), $settings_during_setup );
+		$this->assertSame( 'success' === $outcome ? 'new-advertiser' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
+		$this->assertSame( 'success' === $outcome ? 'new-tag' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
+		$this->assertTrue( Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ) );
 	}
 
 	/**
-	 * @return array The setup outcomes and the expected advertiser.
+	 * @return array The setup outcomes.
 	 */
 	public function oauth_setup_outcomes(): array {
 		return array(
-			'completed'           => array( 'success', 'new-advertiser' ),
-			'hook threw'          => array( 'exception', 'old-advertiser' ),
-			'credentials cleared' => array( 'cleared', 'old-advertiser' ),
+			'completed'           => array( 'success' ),
+			'hook threw'          => array( 'exception' ),
+			'credentials cleared' => array( 'cleared' ),
+		);
+	}
+
+	/**
+	 * A rejected settings write must leave the active advertiser and token in a safe state.
+	 *
+	 * @dataProvider rejected_tracking_writes
+	 * @param string|null $blocked_advertiser The advertiser value whose write is rejected.
+	 * @param string      $expected_token The token that should remain stored.
+	 * @param mixed       $expected_advertiser The advertiser exposed after the callback.
+	 * @return void
+	 */
+	public function test_callback_handles_rejected_tracking_settings_write( $blocked_advertiser, $expected_token, $expected_advertiser ) {
+		Pinterest_For_Woocommerce::save_token_data( array( 'access_token' => 'old-token' ) );
+		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'old-advertiser' );
+		$option_hook = 'pre_update_option_' . PINTEREST_FOR_WOOCOMMERCE_OPTION_NAME;
+		$reject      = static function ( $settings, $previous ) use ( $blocked_advertiser ) {
+			return $blocked_advertiser === $settings['tracking_advertiser'] ? $previous : $settings;
+		};
+
+		remove_all_actions( 'pinterest_for_woocommerce_token_saved' );
+		add_filter( $option_hook, $reject, 10, 2 );
+		$this->issue_state();
+		try {
+			$this->assertTrue( $this->dispatch_until_redirect( $this->connection_request() ) );
+		} finally {
+			remove_filter( $option_hook, $reject, 10 );
+		}
+
+		$this->assertSame( $expected_token, Pinterest_For_Woocommerce::get_access_token()['access_token'] );
+		$this->assertSame( $expected_advertiser, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
+	}
+
+	/** @return array The settings write failures before and after replacing the token. */
+	public function rejected_tracking_writes(): array {
+		return array(
+			'clear old advertiser' => array( null, 'old-token', 'old-advertiser' ),
+			'publish new account'  => array( 'new-advertiser', 'new-token', false ),
 		);
 	}
 
@@ -325,6 +372,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$request->set_param( 'token_data', base64_encode( rawurlencode( wp_json_encode( array( 'access_token' => 'new-token' ) ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 		$info = array(
 			'advertiser_id' => 'new-advertiser',
+			'tag_id'        => 'new-tag',
 			'feature_flags' => array(
 				'catalog' => true,
 				'tags'    => true,

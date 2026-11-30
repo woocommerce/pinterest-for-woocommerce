@@ -113,12 +113,12 @@ class Auth extends VendorAPI {
 			$this->log_error_and_redirect( $request, $error );
 		}
 
-		if ( empty( $token_data ) ) {
+		if ( ! is_string( $token_data ) || '' === $token_data ) {
 			$error = esc_html__( 'Token data missing, please try again later.', 'pinterest-for-woocommerce' );
 			$this->log_error_and_redirect( $request, $error );
 		}
 
-		if ( empty( $info ) ) {
+		if ( ! is_string( $info ) || '' === $info ) {
 			$error = esc_html__( 'Connection information missing, please try again later.', 'pinterest-for-woocommerce' );
 			$this->log_error_and_redirect( $request, $error );
 		}
@@ -139,6 +139,15 @@ class Auth extends VendorAPI {
 			if ( ! is_string( $access_token ) || '' === $access_token || ! ( is_string( $advertiser_id ) || is_int( $advertiser_id ) ) || empty( $advertiser_id ) ) {
 				throw new RuntimeException( 'Missing or invalid OAuth access token or advertiser ID.' );
 			}
+
+			$stage = 'clearing the previous advertiser and tag';
+			// A business switch must stop using the old advertiser and tag before replacing the token.
+			$this->save_tracking_settings(
+				array(
+					'tracking_advertiser' => null,
+					'tracking_tag'        => null,
+				)
+			);
 
 			$stage = 'saving the access token';
 			Pinterest_For_Woocommerce::save_token_data( $token_data );
@@ -171,14 +180,14 @@ class Auth extends VendorAPI {
 				throw new RuntimeException( 'The OAuth access token was lost during setup.' );
 			}
 
-			$settings = Pinterest_For_Woocommerce::get_settings( true );
-			$tracking = array(
-				'track_conversions'      => $features['tags'] ?? false,
-				'track_conversions_capi' => $features['CAPI'] ?? false,
-				'tracking_advertiser'    => $advertiser_id,
-				'tracking_tag'           => $info_data['tag_id'] ?? '',
+			$this->save_tracking_settings(
+				array(
+					'track_conversions'      => $features['tags'] ?? false,
+					'track_conversions_capi' => $features['CAPI'] ?? false,
+					'tracking_advertiser'    => $advertiser_id,
+					'tracking_tag'           => $info_data['tag_id'] ?? '',
+				)
 			);
-			Pinterest_For_Woocommerce::save_settings( array_replace( is_array( $settings ) ? $settings : array(), $tracking ) );
 		} catch ( Throwable $th ) {
 			// Exception messages can contain credentials returned by a third party.
 			Logger::log( sprintf( 'Pinterest OAuth setup failed while %1$s (%2$s at %3$s:%4$d).', $stage, get_class( $th ), wp_basename( $th->getFile() ), $th->getLine() ), 'error' );
@@ -200,6 +209,26 @@ class Auth extends VendorAPI {
 	private function has_saved_access_token( string $access_token ): bool {
 		$saved_token = Pinterest_For_Woocommerce::get_access_token()['access_token'] ?? '';
 		return hash_equals( $access_token, (string) $saved_token );
+	}
+
+	/**
+	 * Writes tracking settings together and verifies the advertiser and tag bindings.
+	 *
+	 * @param array<string, mixed> $tracking The settings controlled by this OAuth attempt.
+	 * @return void
+	 * @throws RuntimeException When the intended bindings cannot be read back.
+	 */
+	private function save_tracking_settings( array $tracking ): void {
+		$settings = Pinterest_For_Woocommerce::get_settings( true );
+		Pinterest_For_Woocommerce::save_settings( array_replace( is_array( $settings ) ? $settings : array(), $tracking ) );
+		$saved = Pinterest_For_Woocommerce::get_settings( true );
+		foreach ( array( 'tracking_advertiser', 'tracking_tag' ) as $key ) {
+			$expected = empty( $tracking[ $key ] ) ? false : $tracking[ $key ];
+			$actual   = empty( $saved[ $key ] ) ? false : $saved[ $key ];
+			if ( $expected !== $actual ) {
+				throw new RuntimeException( 'The intended tracking settings could not be verified.' );
+			}
+		}
 	}
 
 	/**
