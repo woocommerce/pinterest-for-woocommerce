@@ -74,7 +74,7 @@ class Conversions extends Tracker {
 	 *
 	 * @throws Throwable In case of an API error, after logging it at error level.
 	 *
-	 * @return bool True after a dispatch, false when the event was skipped because no ad account is configured.
+	 * @return bool True after a dispatch, false when the advertiser or access token is missing.
 	 */
 	public function track_event( string $event_name, Data $data ) {
 		$data = $this->prepare_request_data( $event_name, $data );
