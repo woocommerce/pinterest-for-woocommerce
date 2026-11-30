@@ -142,8 +142,7 @@ class Auth extends VendorAPI {
 
 			$stage = 'saving the access token';
 			Pinterest_For_Woocommerce::save_token_data( $token_data );
-			$saved_token = Pinterest_For_Woocommerce::get_access_token()['access_token'] ?? '';
-			if ( ! hash_equals( $access_token, (string) $saved_token ) ) {
+			if ( ! $this->has_saved_access_token( $access_token ) ) {
 				throw new RuntimeException( 'The saved OAuth access token could not be verified.' );
 			}
 
@@ -155,10 +154,8 @@ class Auth extends VendorAPI {
 				throw new RuntimeException( 'The saved advertiser ID could not be verified.' );
 			}
 
-			$stage = 'saving OAuth settings';
-			$this->apply_oauth_flow_features( $features );
-			Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', $advertiser_id );
-			Pinterest_For_Woocommerce::save_setting( 'tracking_tag', $info_data['tag_id'] ?? '' );
+			$stage = 'saving the catalog setting';
+			Pinterest_For_Woocommerce::save_setting( 'product_sync_enabled', $features['catalog'] ?? false );
 
 			$stage = 'running token_saved hooks';
 			/**
@@ -167,6 +164,21 @@ class Auth extends VendorAPI {
 			 * @since 1.4.0
 			 */
 			do_action( 'pinterest_for_woocommerce_token_saved' );
+
+			$stage = 'saving tracking settings';
+			// A setup request can reset the connection on a 401 without throwing from the hook.
+			if ( ! $this->has_saved_access_token( $access_token ) ) {
+				throw new RuntimeException( 'The OAuth access token was lost during setup.' );
+			}
+
+			$settings = Pinterest_For_Woocommerce::get_settings( true );
+			$tracking = array(
+				'track_conversions'      => $features['tags'] ?? false,
+				'track_conversions_capi' => $features['CAPI'] ?? false,
+				'tracking_advertiser'    => $advertiser_id,
+				'tracking_tag'           => $info_data['tag_id'] ?? '',
+			);
+			Pinterest_For_Woocommerce::save_settings( array_replace( is_array( $settings ) ? $settings : array(), $tracking ) );
 		} catch ( Throwable $th ) {
 			// Exception messages can contain credentials returned by a third party.
 			Logger::log( sprintf( 'Pinterest OAuth setup failed while %1$s (%2$s at %3$s:%4$d).', $stage, get_class( $th ), wp_basename( $th->getFile() ), $th->getLine() ), 'error' );
@@ -179,20 +191,15 @@ class Auth extends VendorAPI {
 	}
 
 	/**
-	 * Applies the features from the OAuth flow to the plugin settings.
+	 * Checks whether the stored access token matches the OAuth response.
 	 *
-	 * @param array $features {
-	 *      The features selected by the merchant during the OAuth flow.
-	 *
-	 *      @type bool $tags    Whether Pinterest Tag was enabled.
-	 *      @type bool $CAPI    Whether Conversions API was enabled.
-	 *      @type bool $catalog Whether Catalog synchronisation was enabled.
-	 * }
+	 * @phpstan-impure
+	 * @param string $access_token The access token returned by OAuth.
+	 * @return bool
 	 */
-	private function apply_oauth_flow_features( array $features ): void {
-		Pinterest_For_Woocommerce()::save_setting( 'track_conversions', $features['tags'] ?? false );
-		Pinterest_For_Woocommerce()::save_setting( 'track_conversions_capi', $features['CAPI'] ?? false );
-		Pinterest_For_Woocommerce()::save_setting( 'product_sync_enabled', $features['catalog'] ?? false );
+	private function has_saved_access_token( string $access_token ): bool {
+		$saved_token = Pinterest_For_Woocommerce::get_access_token()['access_token'] ?? '';
+		return hash_equals( $access_token, (string) $saved_token );
 	}
 
 	/**

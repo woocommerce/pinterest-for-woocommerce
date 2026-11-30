@@ -192,6 +192,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 		// Keep the post-connection API calls out of the test; only the callback's own work is under test.
 		remove_all_actions( 'pinterest_for_woocommerce_token_saved' );
 		Pinterest_For_Woocommerce::save_setting( 'track_conversions', true );
+		Pinterest_For_Woocommerce::save_setting( 'product_sync_enabled', false );
 		$this->issue_state();
 
 		$request = $this->request( 'issued-state' );
@@ -246,6 +247,52 @@ class AuthTest extends WP_Test_REST_TestCase {
 	}
 
 	/**
+	 * New conversion settings become available only after setup completes with the new token.
+	 *
+	 * @dataProvider oauth_setup_outcomes
+	 * @param string $outcome How the setup hook ends.
+	 * @param string $expected_advertiser The advertiser exposed to conversion tracking.
+	 * @return void
+	 */
+	public function test_callback_saves_tracking_settings_after_successful_setup( $outcome, $expected_advertiser ) {
+		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'old-advertiser' );
+		$advertiser_during_setup = null;
+		$setup                   = static function () use ( $outcome, &$advertiser_during_setup ) {
+			$advertiser_during_setup = Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true );
+			if ( 'exception' === $outcome ) {
+				throw new RuntimeException( 'Simulated setup failure.' );
+			}
+			if ( 'cleared' === $outcome ) {
+				delete_option( PINTEREST_FOR_WOOCOMMERCE_DATA_NAME );
+			}
+		};
+		remove_all_actions( 'pinterest_for_woocommerce_token_saved' );
+		add_action( 'pinterest_for_woocommerce_token_saved', $setup );
+		$this->issue_state();
+
+		try {
+			$this->assertTrue( $this->dispatch_until_redirect( $this->connection_request() ) );
+		} finally {
+			remove_action( 'pinterest_for_woocommerce_token_saved', $setup );
+		}
+
+		$this->assertSame( 'old-advertiser', $advertiser_during_setup );
+		$this->assertSame( $expected_advertiser, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
+		$this->assertSame( 'success' === $outcome, Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ) );
+	}
+
+	/**
+	 * @return array The setup outcomes and the expected advertiser.
+	 */
+	public function oauth_setup_outcomes(): array {
+		return array(
+			'completed'           => array( 'success', 'new-advertiser' ),
+			'hook threw'          => array( 'exception', 'old-advertiser' ),
+			'credentials cleared' => array( 'cleared', 'old-advertiser' ),
+		);
+	}
+
+	/**
 	 * Returns the Auth controller instance registered for the callback route.
 	 *
 	 * @return object
@@ -278,7 +325,11 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$request->set_param( 'token_data', base64_encode( rawurlencode( wp_json_encode( array( 'access_token' => 'new-token' ) ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 		$info = array(
 			'advertiser_id' => 'new-advertiser',
-			'feature_flags' => array( 'catalog' => true ),
+			'feature_flags' => array(
+				'catalog' => true,
+				'tags'    => true,
+				'CAPI'    => true,
+			),
 		);
 		$request->set_param( 'info', base64_encode( rawurlencode( wp_json_encode( $info ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 		return $request;
