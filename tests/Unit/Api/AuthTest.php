@@ -192,14 +192,28 @@ class AuthTest extends WP_Test_REST_TestCase {
 		// Keep the post-connection API calls out of the test; only the callback's own work is under test.
 		remove_all_actions( 'pinterest_for_woocommerce_token_saved' );
 		Pinterest_For_Woocommerce::save_setting( 'track_conversions', true );
-		Pinterest_For_Woocommerce::save_setting( 'product_sync_enabled', false );
+		Pinterest_For_Woocommerce::save_setting( 'product_sync_enabled', true );
 		$this->issue_state();
 
 		$request = $this->request( 'issued-state' );
 		$request->set_param( 'token_data', base64_encode( rawurlencode( wp_json_encode( array( 'access_token' => 'test-access-token' ) ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 		$request->set_param( 'info', base64_encode( rawurlencode( wp_json_encode( array( 'advertiser_id' => 'ai-1234567890' ) ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 
-		$this->assertTrue( $this->dispatch_until_redirect( $request ) );
+		$empty_catalog = static function () {
+			return array(
+				'body'     => '{"items":[]}',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+			);
+		};
+		add_filter( 'pre_http_request', $empty_catalog );
+		try {
+			$this->assertTrue( $this->dispatch_until_redirect( $request ) );
+		} finally {
+			remove_filter( 'pre_http_request', $empty_catalog );
+		}
 		$this->assertSame( 'ai-1234567890', Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'track_conversions', true ) );
 		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'product_sync_enabled', true ) );
@@ -259,13 +273,15 @@ class AuthTest extends WP_Test_REST_TestCase {
 	public function test_callback_saves_tracking_settings_after_successful_setup( $outcome ) {
 		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'old-advertiser' );
 		Pinterest_For_Woocommerce::save_setting( 'tracking_tag', 'old-tag' );
-		Pinterest_For_Woocommerce::save_setting( 'track_conversions_capi', true );
+		$previous_capi_enabled = 'exception' === $outcome;
+		Pinterest_For_Woocommerce::save_setting( 'track_conversions_capi', $previous_capi_enabled );
 		$settings_during_setup = array();
 		$setup                 = static function () use ( $outcome, &$settings_during_setup ) {
 			$settings_during_setup = array(
 				Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ),
 				Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ),
 				Pinterest_For_Woocommerce::get_setting( 'product_sync_enabled', true ),
+				Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ),
 			);
 			if ( 'exception' === $outcome ) {
 				throw new RuntimeException( 'Simulated setup failure.' );
@@ -284,10 +300,10 @@ class AuthTest extends WP_Test_REST_TestCase {
 			remove_action( 'pinterest_for_woocommerce_token_saved', $setup );
 		}
 
-		$this->assertSame( array( false, false, true ), $settings_during_setup );
+		$this->assertSame( array( false, false, true, $previous_capi_enabled ), $settings_during_setup );
 		$this->assertSame( 'success' === $outcome ? 'new-advertiser' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 		$this->assertSame( 'success' === $outcome ? 'new-tag' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
-		$this->assertTrue( Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ) );
+		$this->assertSame( 'success' === $outcome || $previous_capi_enabled, Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ) );
 	}
 
 	/**
