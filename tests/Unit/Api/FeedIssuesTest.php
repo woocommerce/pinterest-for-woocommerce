@@ -340,7 +340,10 @@ class FeedIssuesTest extends WP_Test_REST_TestCase {
 			'pre_http_request',
 			function ( $response, $args, $url ) use ( $feed_id, $processing_results, $item_issues, &$requested ) {
 				if ( str_contains( $url, "catalogs/feeds/{$feed_id}/processing_results" ) ) {
-					return $this->json_response( array( 'items' => $processing_results ) );
+					// Return no more results than the request asks for.
+					parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+					$page_size = (int) ( $query['page_size'] ?? 25 );
+					return $this->json_response( array( 'items' => array_slice( $processing_results, 0, $page_size ) ) );
 				}
 				if ( preg_match( '#catalogs/processing_results/([^/]+)/item_issues#', $url, $matches ) ) {
 					$requested[] = $matches[1];

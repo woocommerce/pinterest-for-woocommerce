@@ -589,32 +589,49 @@ class Feeds {
 	}
 
 	/**
-	 * Get the newest processing result in which Pinterest processed the feed items.
+	 * Get the processing result that describes the current feed items.
 	 *
-	 * When the feed file has not changed since its last update, Pinterest ends the ingestion early
-	 * (COMPLETED_EARLY) without validating any item, so that result has no item issues.
-	 * The newest result with any other status is the one that describes the current feed items.
+	 * When the feed file has not changed since its last successful update, Pinterest skips the update:
+	 * it ends the ingestion early (COMPLETED_EARLY, or a FETCH_SAME_SIGNATURE warning) without validating
+	 * any item, so that result has no item issues. The feed is then the one of the last successful update.
 	 *
 	 * @since x.x.x
 	 *
 	 * @param array<mixed> $processing_results Processing results, newest first. Entries that are not arrays are ignored.
 	 *
-	 * @return array<string, mixed> The newest result not completed early, else the newest result, else an empty array.
+	 * @return array<string, mixed> The newest result when Pinterest did not skip it. Otherwise the newest COMPLETED result,
+	 *                              else the newest result not skipped, else the newest result. An empty array without results.
 	 */
 	public static function get_last_processed_result( array $processing_results ): array {
+		$processing_results = array_values( array_filter( $processing_results, 'is_array' ) );
+		if ( empty( $processing_results ) ) {
+			return array();
+		}
+
+		if ( ! self::is_unchanged_feed_result( $processing_results[0] ) ) {
+			return $processing_results[0];
+		}
+
 		foreach ( $processing_results as $processing_result ) {
-			if ( is_array( $processing_result ) && ! self::is_completed_early( $processing_result ) ) {
+			if (
+				self::FEED_PROCESSING_STATUS_COMPLETED === ( $processing_result['status'] ?? '' ) &&
+				! self::is_unchanged_feed_result( $processing_result )
+			) {
 				return $processing_result;
 			}
 		}
 
-		$newest = reset( $processing_results );
+		foreach ( $processing_results as $processing_result ) {
+			if ( ! self::is_unchanged_feed_result( $processing_result ) ) {
+				return $processing_result;
+			}
+		}
 
-		return is_array( $newest ) ? $newest : array();
+		return $processing_results[0];
 	}
 
 	/**
-	 * Whether Pinterest ended the given processing result early because the feed had not changed.
+	 * Whether Pinterest skipped the given processing result because the feed had not changed.
 	 *
 	 * @since x.x.x
 	 *
@@ -622,8 +639,19 @@ class Feeds {
 	 *
 	 * @return bool
 	 */
-	public static function is_completed_early( array $processing_result ): bool {
-		return self::FEED_PROCESSING_STATUS_COMPLETED_EARLY === ( $processing_result['status'] ?? '' );
+	public static function is_unchanged_feed_result( array $processing_result ): bool {
+		if ( self::FEED_PROCESSING_STATUS_COMPLETED_EARLY === ( $processing_result['status'] ?? '' ) ) {
+			return true;
+		}
+
+		foreach ( array( 'validation_details', 'ingestion_details' ) as $details ) {
+			$warnings = $processing_result[ $details ]['warnings'] ?? array();
+			if ( is_array( $warnings ) && (int) ( $warnings['FETCH_SAME_SIGNATURE'] ?? 0 ) > 0 ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

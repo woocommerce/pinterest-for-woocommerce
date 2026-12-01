@@ -575,7 +575,7 @@ class FeedsTest extends WP_UnitTestCase {
 		$history = Feeds::get_feed_processing_results_history( $feed_id );
 
 		$this->assertStringContainsString( 'ad_account_id=114141241212', $requested_url );
-		$this->assertStringContainsString( 'page_size=' . Feeds::PROCESSING_RESULTS_HISTORY_SIZE, $requested_url );
+		$this->assertStringContainsString( 'page_size=25', $requested_url );
 		$this->assertSame( array( 'newest', 'older' ), array_column( $history, 'id' ) );
 	}
 
@@ -647,8 +647,27 @@ class FeedsTest extends WP_UnitTestCase {
 				),
 				'c',
 			),
-			'failed result counts as processed'  => array(
+			'prefers the last completed result'  => array(
+				array(
+					self::result( 'a', 'COMPLETED_EARLY' ),
+					self::result( 'b', 'FAILED' ),
+					self::result( 'c', 'COMPLETED' ),
+				),
+				'c',
+			),
+			'falls back to a failed result'      => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'FAILED' ) ),
+				'b',
+			),
+			'keeps a newest failed result'       => array(
+				array( self::result( 'a', 'FAILED' ), self::result( 'b', 'COMPLETED' ) ),
+				'a',
+			),
+			'same signature warning is skipped'  => array(
+				array(
+					self::result( 'a', 'COMPLETED', array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+					self::result( 'b', 'COMPLETED', array( 'FETCH_SAME_SIGNATURE' => 0 ) ),
+				),
 				'b',
 			),
 			'missing status counts as processed' => array(
@@ -670,14 +689,16 @@ class FeedsTest extends WP_UnitTestCase {
 	/**
 	 * Builds a processing result.
 	 *
-	 * @param string $id     Processing result ID.
-	 * @param string $status Processing status.
+	 * @param string $id       Processing result ID.
+	 * @param string $status   Processing status.
+	 * @param array  $warnings Validation warning counts by code.
 	 * @return array
 	 */
-	private static function result( string $id, string $status ): array {
+	private static function result( string $id, string $status, array $warnings = array() ): array {
 		return array(
-			'id'     => $id,
-			'status' => $status,
+			'id'                 => $id,
+			'status'             => $status,
+			'validation_details' => array( 'warnings' => $warnings ),
 		);
 	}
 }

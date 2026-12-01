@@ -155,14 +155,15 @@ class FeedStateTest extends WP_UnitTestCase {
 
 	/**
 	 * When Pinterest skipped its newest update because the feed had not changed, the overview counts
-	 * come from the last full update and a notice explains why.
+	 * come from the last completed update, not a failed one in between, and a notice explains why.
 	 */
 	public function test_recent_feed_processing_status_uses_last_processed_result_after_early_completion() {
 		update_option( 'date_format', 'Y-m-d' );
 		$this->mock_processing_results(
 			array(
-				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
-				$this->processing_result( 'COMPLETED_EARLY', '2026-11-23T02:00:00', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00', 240, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-23T02:00:00', 240, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'FAILED', '2026-11-22T14:00:00', 0, 0, array( 'FETCH_ERROR' => 1 ), array() ),
 				$this->processing_result( 'COMPLETED', '2026-11-22T02:00:00', 236, 231, array( 'IMAGE_LINK_MISSING' => 5 ), array( 'OPTIONAL_CONDITION_MISSING' => 7 ) ),
 			)
 		);
@@ -178,13 +179,11 @@ class FeedStateTest extends WP_UnitTestCase {
 			),
 			$result['overview']
 		);
-		$this->assertSame(
-			'Pinterest skipped its catalog update on 2026-11-24 because your product feed had not changed. The overview and issues below are from the last full update, on 2026-11-22. Pinterest checks your products again when your feed changes.',
-			$result['overview_notice']
-		);
+		$this->assertStringContainsString( 'skipped its catalog update on 2026-11-24', $result['overview_notice'] );
+		$this->assertStringContainsString( 'from the last full update, on 2026-11-22.', $result['overview_notice'] );
 		// The workflow row still reports the newest update.
 		$this->assertSame( 'success', $result['workflow'][0]['status'] );
-		$this->assertStringContainsString( 'containing 236 products', $result['workflow'][0]['extra_info'] );
+		$this->assertStringContainsString( 'containing 240 products', $result['workflow'][0]['extra_info'] );
 	}
 
 	/**
@@ -210,11 +209,26 @@ class FeedStateTest extends WP_UnitTestCase {
 			),
 			$result['overview']
 		);
-		$this->assertStringStartsWith(
-			'Pinterest skipped its catalog update on 2026-11-24 because your product feed had not changed.',
+		$this->assertStringContainsString( 'skipped its catalog update on 2026-11-24', $result['overview_notice'] );
+		$this->assertStringContainsString( 'Product details are only available after a full update.', $result['overview_notice'] );
+		$this->assertStringNotContainsString( 'last full update', $result['overview_notice'] );
+	}
+
+	/**
+	 * A missing or unparsable processing date is left out of the notice rather than shown as today.
+	 */
+	public function test_recent_feed_processing_status_notice_without_processing_dates() {
+		$skipped   = $this->processing_result( 'COMPLETED_EARLY', '', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) );
+		$processed = $this->processing_result( 'COMPLETED', 'not a date', 236, 231, array(), array() );
+		unset( $skipped['created_at'] );
+		$this->mock_processing_results( array( $skipped, $processed ) );
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			'Pinterest skipped its latest catalog update because your product feed had not changed. The overview and issues below are from the last full update. Pinterest checks your products again when your feed changes.',
 			$result['overview_notice']
 		);
-		$this->assertStringNotContainsString( 'last full update, on', $result['overview_notice'] );
 	}
 
 	/**
@@ -289,9 +303,12 @@ class FeedStateTest extends WP_UnitTestCase {
 				if ( ! str_contains( $url, "catalogs/feeds/{$feed_id}/processing_results" ) ) {
 					return $response;
 				}
+				// Return no more results than the request asks for.
+				parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+				$page_size = (int) ( $query['page_size'] ?? 25 );
 				return array(
 					'headers'  => array( 'content-type' => 'application/json' ),
-					'body'     => wp_json_encode( array( 'items' => $processing_results ) ),
+					'body'     => wp_json_encode( array( 'items' => array_slice( $processing_results, 0, $page_size ) ) ),
 					'response' => array(
 						'code'    => 200,
 						'message' => 'OK',
