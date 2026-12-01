@@ -298,15 +298,7 @@ class PageVisit {
 			$product_id = url_to_postid( $source_url );
 		}
 
-		$product = $product_id ? wc_get_product( $product_id ) : false;
-
-		// The beacon is public and the URL fallback resolves any post ID, so a draft,
-		// private or since unpublished product is reported as a generic page visit.
-		if ( $product instanceof \WC_Product && ! self::is_published( $product ) ) {
-			$product = false;
-		}
-
-		$data    = self::get_product_event_data( $event_id, $product );
+		$data    = self::get_product_event_data( $event_id, $product_id ? wc_get_product( $product_id ) : false );
 		$user    = new User( \WC_Geolocation::get_ip_address(), wc_get_user_agent() );
 		$tracker = new Conversions( $user, $source_url );
 
@@ -324,7 +316,7 @@ class PageVisit {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param \WC_Product $product Product resolved from the beacon.
+	 * @param \WC_Product $product Visited product.
 	 *
 	 * @return bool
 	 */
@@ -399,13 +391,20 @@ class PageVisit {
 	/**
 	 * Builds the common product data for Tag and CAPI PageVisit events.
 	 *
+	 * Only a published product is reported with its details. The public beacon's
+	 * URL fallback resolves any post ID, and authorized users can preview draft
+	 * and private products, so an unpublished product, or a variation of one,
+	 * is reported as a generic page visit.
+	 *
+	 * @since x.x.x Reports unpublished products as a generic page visit.
+	 *
 	 * @param string                 $event_id Browser-generated event ID, if available.
 	 * @param \WC_Product|false|null $product  Visited product, if available.
 	 *
 	 * @return Product|None PageVisit event data.
 	 */
 	public static function get_product_event_data( string $event_id, $product ) {
-		if ( ! $product instanceof \WC_Product ) {
+		if ( ! $product instanceof \WC_Product || ! self::is_published( $product ) ) {
 			return new None( $event_id );
 		}
 
