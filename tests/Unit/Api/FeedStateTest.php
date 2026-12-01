@@ -210,8 +210,8 @@ class FeedStateTest extends WP_UnitTestCase {
 			$result['overview']
 		);
 		$this->assertStringContainsString( 'skipped its catalog update on 2026-11-24', $result['overview_notice'] );
-		$this->assertStringContainsString( 'Product details are only available after a full update.', $result['overview_notice'] );
-		$this->assertStringNotContainsString( 'last full update', $result['overview_notice'] );
+		$this->assertStringContainsString( 'Product details from the last full update are not available here.', $result['overview_notice'] );
+		$this->assertStringNotContainsString( 'overview and issues below', $result['overview_notice'] );
 	}
 
 	/**

@@ -421,7 +421,7 @@ class FeedState extends VendorAPI {
 		);
 
 		if ( Feeds::is_unchanged_feed_result( $last_processed_result ) ) {
-			$sentences[] = __( 'Product details are only available after a full update.', 'pinterest-for-woocommerce' );
+			$sentences[] = __( 'Product details from the last full update are not available here.', 'pinterest-for-woocommerce' );
 		} else {
 			$processed_on = self::format_processing_date( $last_processed_result );
 			$sentences[]  = '' === $processed_on
