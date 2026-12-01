@@ -11,6 +11,7 @@ namespace Automattic\WooCommerce\Pinterest;
 use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Product\Attributes\AttributeManager;
 use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
+use Automattic\WooCommerce\Pinterest\Product\ProductTerms;
 
 use WC_Product;
 use WC_Product_Variable;
@@ -610,20 +611,7 @@ class ProductsXmlFeed {
 	 */
 	private static function get_property_g_brand( $product, $property ) {
 		$id    = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
-		$terms = wc_get_object_terms( $id, 'product_brand' );
-
-		if ( empty( $terms ) || is_wp_error( $terms ) ) {
-			return '';
-		}
-
-		/**
-		 * Filters the brand value included in the Pinterest feed.
-		 *
-		 * @since 1.4.27
-		 * @param string     $brand   The brand name.
-		 * @param WC_Product $product The product.
-		 */
-		$brand = apply_filters( 'pinterest_for_woocommerce_product_brand', $terms[0]->name, $product );
+		$brand = ProductTerms::get_brand( $product );
 
 		if ( empty( $brand ) ) {
 			return '';

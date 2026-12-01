@@ -10,6 +10,7 @@ namespace Automattic\WooCommerce\Pinterest\Tracking;
 
 use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
+use Automattic\WooCommerce\Pinterest\Product\ProductTerms;
 use Automattic\WooCommerce\Pinterest\Tracking;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\None;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\Product;
@@ -387,8 +388,8 @@ class PageVisit {
 			$event_id,
 			$product->get_id(),
 			$product->get_name(),
-			wc_get_product_category_list( $product instanceof \WC_Product_Variation ? $product->get_parent_id() : $product->get_id() ),
-			'brand',
+			ProductTerms::get_category_list( $product ),
+			ProductTerms::get_brand_text( $product ),
 			ProductPrice::get_price( $product, ProductPrice::CONTEXT_PAGE_VISIT ),
 			get_woocommerce_currency(),
 			1
