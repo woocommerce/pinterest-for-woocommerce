@@ -580,16 +580,17 @@ class FeedsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A failed request or a response without items gives an empty history.
+	 * A failed request, an empty body or a response without items gives an empty history.
 	 *
 	 * @return void
 	 */
 	public function test_feed_processing_results_history_is_empty_without_results() {
-		$failing_feed_id = uniqid();
-		$empty_feed_id   = uniqid();
+		$failing_feed_id    = uniqid();
+		$empty_feed_id      = uniqid();
+		$empty_body_feed_id = uniqid();
 		add_filter(
 			'pre_http_request',
-			function ( $response, $parsed_args, $url ) use ( $failing_feed_id, $empty_feed_id ) {
+			function ( $response, $parsed_args, $url ) use ( $failing_feed_id, $empty_feed_id, $empty_body_feed_id ) {
 				if ( str_contains( $url, "catalogs/feeds/{$failing_feed_id}/processing_results" ) ) {
 					return self::response(
 						array(
@@ -602,6 +603,9 @@ class FeedsTest extends WP_UnitTestCase {
 				if ( str_contains( $url, "catalogs/feeds/{$empty_feed_id}/processing_results" ) ) {
 					return self::response( array( 'items' => 'unexpected' ) );
 				}
+				if ( str_contains( $url, "catalogs/feeds/{$empty_body_feed_id}/processing_results" ) ) {
+					return array_merge( self::response( array() ), array( 'body' => '' ) );
+				}
 				return $response;
 			},
 			10,
@@ -610,6 +614,7 @@ class FeedsTest extends WP_UnitTestCase {
 
 		$this->assertSame( array(), Feeds::get_feed_processing_results_history( $failing_feed_id ) );
 		$this->assertSame( array(), Feeds::get_feed_processing_results_history( $empty_feed_id ) );
+		$this->assertSame( array(), Feeds::get_feed_processing_results_history( $empty_body_feed_id ) );
 	}
 
 	/**

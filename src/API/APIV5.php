@@ -729,13 +729,16 @@ class APIV5 extends Base {
 	public static function get_feed_processing_results_history( $feed_id, $ad_account_id, int $page_size ): array {
 		$page_size = max( 1, min( 100, $page_size ) );
 
-		return self::make_request(
+		$response = self::make_request(
 			"catalogs/feeds/{$feed_id}/processing_results?ad_account_id={$ad_account_id}&page_size={$page_size}",
 			'GET',
 			array(),
 			'',
 			MINUTE_IN_SECONDS
 		);
+
+		// make_request() returns null for an empty or invalid JSON body.
+		return is_array( $response ) ? $response : array();
 	}
 
 	/**
