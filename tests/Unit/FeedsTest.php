@@ -655,9 +655,9 @@ class FeedsTest extends WP_UnitTestCase {
 				),
 				'c',
 			),
-			'falls back to a failed result'      => array(
+			'skips failed results'               => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'FAILED' ) ),
-				'b',
+				'a',
 			),
 			'keeps a newest failed result'       => array(
 				array( self::result( 'a', 'FAILED' ), self::result( 'b', 'COMPLETED' ) ),
@@ -670,9 +670,9 @@ class FeedsTest extends WP_UnitTestCase {
 				),
 				'b',
 			),
-			'missing status counts as processed' => array(
+			'missing status is not completed'    => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), array( 'id' => 'b' ) ),
-				'b',
+				'a',
 			),
 			'falls back to the newest result'    => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'COMPLETED_EARLY' ) ),

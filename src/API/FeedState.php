@@ -541,8 +541,7 @@ class FeedState extends VendorAPI {
 	private static function map_status_into_extra_info( array $processing_results ): string {
 		$status                  = $processing_results['status'] ?? '';
 		$original_products_count = (int) ( $processing_results['product_counts']['original'] ?? 0 );
-		// Use the current time for a missing or unparsable date.
-		$processing_timestamp    = self::get_processing_timestamp( $processing_results ) ?? time();
+		$processing_timestamp    = self::get_processing_timestamp( $processing_results ) ?? time(); // Now, for a missing or unparsable date.
 
 		switch ( $status ) {
 			case 'COMPLETED':

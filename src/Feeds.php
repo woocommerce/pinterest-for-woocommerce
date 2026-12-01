@@ -599,8 +599,8 @@ class Feeds {
 	 *
 	 * @param array<mixed> $processing_results Processing results, newest first. Entries that are not arrays are ignored.
 	 *
-	 * @return array<string, mixed> The newest result when Pinterest did not skip it. Otherwise the newest COMPLETED result,
-	 *                              else the newest result not skipped, else the newest result. An empty array without results.
+	 * @return array<string, mixed> The newest result when Pinterest did not skip it, else the newest COMPLETED result
+	 *                              Pinterest did not skip, else the newest result. An empty array without results.
 	 */
 	public static function get_last_processed_result( array $processing_results ): array {
 		$processing_results = array_values( array_filter( $processing_results, 'is_array' ) );
@@ -621,12 +621,7 @@ class Feeds {
 			}
 		}
 
-		foreach ( $processing_results as $processing_result ) {
-			if ( ! self::is_unchanged_feed_result( $processing_result ) ) {
-				return $processing_result;
-			}
-		}
-
+		// A failed or rejected attempt does not describe the feed Pinterest compared against, so keep the newest result.
 		return $processing_results[0];
 	}
 
