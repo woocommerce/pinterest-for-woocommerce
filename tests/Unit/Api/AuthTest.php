@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Automattic\WooCommerce\Pinterest\Tests\Unit\Api;
 
+use Automattic\WooCommerce\Pinterest\Logger;
 use Pinterest_For_Woocommerce;
 use RuntimeException;
 use WP_REST_Request;
@@ -335,9 +336,22 @@ class AuthTest extends WP_Test_REST_TestCase {
 		add_action( 'pinterest_for_woocommerce_token_saved', $setup );
 		$this->issue_state();
 
+		$errors = array();
+		$logger = $this->createMock( \WC_Logger_Interface::class );
+		$logger->method( 'log' )->willReturnCallback(
+			static function ( $level, $message ) use ( &$errors ) {
+				if ( 'error' === $level ) {
+					$errors[] = $message;
+				}
+			}
+		);
+		$original_logger = Logger::$logger;
+		Logger::$logger  = $logger;
+
 		try {
 			$redirect_url = $this->dispatch_until_redirect( $this->connection_request() );
 		} finally {
+			Logger::$logger = $original_logger;
 			remove_action( 'pinterest_for_woocommerce_token_saved', $setup );
 		}
 
@@ -348,6 +362,13 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$this->assertSame( 'success' === $outcome ? 'new-advertiser' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 		$this->assertSame( 'success' === $outcome ? 'new-tag' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
 		$this->assertSame( 'success' === $outcome || $previous_capi_enabled, Pinterest_For_Woocommerce::get_setting( 'track_conversions_capi', true ) );
+
+		if ( 'success' !== $outcome ) {
+			$expected_stage = 'exception' === $outcome ? 'running token_saved hooks' : 'verifying the access token after setup';
+			$logged_errors  = implode( "\n", $errors );
+			$this->assertStringContainsString( 'Pinterest OAuth setup failed while ' . $expected_stage, $logged_errors );
+			$this->assertStringNotContainsString( 'Simulated setup failure.', $logged_errors );
+		}
 	}
 
 	/**
