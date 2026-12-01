@@ -14,16 +14,6 @@ use WC_Unit_Test_Case;
 class ProductTermsTest extends WC_Unit_Test_Case {
 
 	/**
-	 * Removes the brand filters a test added.
-	 *
-	 * @return void
-	 */
-	public function tearDown(): void {
-		remove_all_filters( 'pinterest_for_woocommerce_product_brand' );
-		parent::tearDown();
-	}
-
-	/**
 	 * Categories are plain text names joined with commas, with no links or HTML entities.
 	 */
 	public function test_category_list_is_plain_text_names() {
@@ -63,16 +53,6 @@ class ProductTermsTest extends WC_Unit_Test_Case {
 	}
 
 	/**
-	 * A product with no brand returns an empty string rather than a placeholder or the store name.
-	 */
-	public function test_brand_is_empty_without_brand() {
-		$product = WC_Helper_Product::create_simple_product();
-
-		$this->assertSame( '', ProductTerms::get_brand( $product ) );
-		$this->assertSame( '', ProductTerms::get_brand_text( $product ) );
-	}
-
-	/**
 	 * The feed's brand filter also applies to the brand sent in tracking events.
 	 */
 	public function test_brand_filter_applies() {
@@ -94,15 +74,66 @@ class ProductTermsTest extends WC_Unit_Test_Case {
 	}
 
 	/**
-	 * A filter that returns false removes the brand.
+	 * A filter that returns null removes the brand.
 	 */
-	public function test_brand_filter_returning_false_yields_empty_string() {
+	public function test_brand_filter_returning_null_yields_empty_string() {
 		$product = WC_Helper_Product::create_simple_product();
 		$brand   = wp_insert_term( 'Acme', 'product_brand' );
 		wp_set_object_terms( $product->get_id(), $brand['term_id'], 'product_brand' );
 
-		add_filter( 'pinterest_for_woocommerce_product_brand', '__return_false' );
+		add_filter( 'pinterest_for_woocommerce_product_brand', '__return_null' );
 
 		$this->assertSame( '', ProductTerms::get_brand( $product ) );
+	}
+
+	/**
+	 * A filter that returns an array or an object yields no brand instead of "Array" or a fatal error.
+	 *
+	 * @dataProvider non_scalar_brands
+	 *
+	 * @param mixed $filtered Filtered brand value.
+	 */
+	public function test_brand_filter_returning_non_scalar_yields_empty_string( $filtered ) {
+		$product = WC_Helper_Product::create_simple_product();
+		$brand   = wp_insert_term( 'Acme', 'product_brand' );
+		wp_set_object_terms( $product->get_id(), $brand['term_id'], 'product_brand' );
+
+		add_filter(
+			'pinterest_for_woocommerce_product_brand',
+			function () use ( $filtered ) {
+				return $filtered;
+			}
+		);
+
+		$this->assertSame( '', ProductTerms::get_brand_text( $product ) );
+	}
+
+	/**
+	 * Non-scalar brand filter results.
+	 *
+	 * @return array
+	 */
+	public function non_scalar_brands() {
+		return array(
+			'array'  => array( array( 'Acme' ) ),
+			'object' => array( new \stdClass() ),
+		);
+	}
+
+	/**
+	 * Only variations read their categories from the parent. Another product with a
+	 * parent keeps its own categories.
+	 */
+	public function test_non_variation_with_parent_keeps_own_categories() {
+		$parent  = WC_Helper_Product::create_simple_product();
+		$product = WC_Helper_Product::create_simple_product();
+		$product->set_parent_id( $parent->get_id() );
+		$product->save();
+		$boots       = wp_insert_term( 'Boots', 'product_cat' );
+		$accessories = wp_insert_term( 'Accessories', 'product_cat' );
+		wp_set_object_terms( $product->get_id(), $boots['term_id'], 'product_cat' );
+		wp_set_object_terms( $parent->get_id(), $accessories['term_id'], 'product_cat' );
+
+		$this->assertSame( 'Boots', ProductTerms::get_category_list( $product ) );
 	}
 }

@@ -1446,7 +1446,6 @@ parameters:
 			count: 1
 			path: src/ProductsXmlFeed.php
 
-
 		-
 			message: '#^Instanceof between WC_Product and WC_Product will always evaluate to true\.$#'
 			identifier: instanceof.alwaysTrue

@@ -97,7 +97,7 @@ for ( const [ role, mode, consent ] of [
 				order_quantity: 2,
 				line_items: [
 					{
-						product_id: fixture.product,
+						product_id: String( fixture.product ),
 						product_name: 'Pinterest browser product',
 						product_quantity: 2,
 						product_price: 19.5,

@@ -19,6 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * product.
  *
  * @since x.x.x
+ * @version x.x.x
  */
 class ProductTerms {
 
@@ -26,7 +27,8 @@ class ProductTerms {
 	 * Returns the name of the product's brand.
 	 *
 	 * The brand is the first `product_brand` term, passed through the
-	 * `pinterest_for_woocommerce_product_brand` filter.
+	 * `pinterest_for_woocommerce_product_brand` filter. As in the product feed,
+	 * a product with a parent reads the parent's brand.
 	 *
 	 * @since x.x.x
 	 *
@@ -35,9 +37,11 @@ class ProductTerms {
 	 * @return string The brand name, or an empty string when the product has no brand.
 	 */
 	public static function get_brand( WC_Product $product ): string {
-		$terms = wc_get_object_terms( self::get_term_object_id( $product ), 'product_brand' );
+		$id    = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+		$terms = wc_get_object_terms( $id, 'product_brand' );
+		$term  = reset( $terms );
 
-		if ( empty( $terms ) ) {
+		if ( ! $term instanceof \WP_Term ) {
 			return '';
 		}
 
@@ -48,10 +52,9 @@ class ProductTerms {
 		 * @param string     $brand   The brand name.
 		 * @param WC_Product $product The product.
 		 */
-		$brand = apply_filters( 'pinterest_for_woocommerce_product_brand', $terms[0]->name, $product );
+		$brand = apply_filters( 'pinterest_for_woocommerce_product_brand', $term->name, $product );
 
-		// A filter can return false or null to remove the brand.
-		return empty( $brand ) ? '' : (string) $brand;
+		return self::to_text( $brand );
 	}
 
 	/**
@@ -79,7 +82,8 @@ class ProductTerms {
 	 * @return string The category names, or an empty string when the product has no category.
 	 */
 	public static function get_category_list( WC_Product $product ): string {
-		$terms = wc_get_object_terms( self::get_term_object_id( $product ), 'product_cat' );
+		$id    = $product instanceof \WC_Product_Variation ? $product->get_parent_id() : $product->get_id();
+		$terms = wc_get_object_terms( $id, 'product_cat' );
 
 		if ( empty( $terms ) ) {
 			return '';
@@ -105,13 +109,21 @@ class ProductTerms {
 	}
 
 	/**
-	 * Returns the ID of the product that holds the terms.
+	 * Converts a filtered brand to text.
 	 *
-	 * @param WC_Product $product The product.
+	 * A filter can return false or null to remove the brand. Values that are
+	 * not scalar, such as arrays or objects, cannot be sent as a brand, so they
+	 * are dropped rather than cast.
 	 *
-	 * @return int The parent ID for variations, otherwise the product ID.
+	 * @param mixed $value Filtered brand.
+	 *
+	 * @return string The brand, or an empty string.
 	 */
-	private static function get_term_object_id( WC_Product $product ): int {
-		return $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+	private static function to_text( $value ): string {
+		if ( empty( $value ) || ! is_scalar( $value ) ) {
+			return '';
+		}
+
+		return (string) $value;
 	}
 }

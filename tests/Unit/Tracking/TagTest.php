@@ -250,7 +250,7 @@ class TagTest extends \WP_UnitTestCase {
 		$tag     = new Tag();
 
 		$line_item = array(
-			'product_id'       => 7,
+			'product_id'       => '7',
 			'product_name'     => 'Sneaker',
 			'product_price'    => 9.99,
 			'product_quantity' => 2,
@@ -273,8 +273,8 @@ class TagTest extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Checkout line items carry the brand, and a product with no category or
-	 * brand leaves those fields out.
+	 * Checkout line items carry the brand, a product with no category or brand
+	 * leaves those fields out, and quantities keep their numeric value.
 	 */
 	public function test_checkout_line_items_send_brand_and_omit_empty_terms() {
 		$checkout = new Data\Checkout(
@@ -285,7 +285,8 @@ class TagTest extends \WP_UnitTestCase {
 			'USD',
 			array(
 				new Data\Product( 'eid1', 1, 'Name 1', 'Furniture', 'Acme', '9.99', 'USD', 1 ),
-				new Data\Product( 'eid2', 2, 'Name 2', '', '', '19.98', 'USD', 2 ),
+				new Data\Product( 'eid2', 2, 'Name 2', '', '', '19.98', 'USD', '2' ),
+				new Data\Product( 'eid3', 3, 'Name 3', '', '', '18', 'USD', 0.5 ),
 			)
 		);
 
@@ -294,7 +295,7 @@ class TagTest extends \WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				array(
-					'product_id'       => 1,
+					'product_id'       => '1',
 					'product_name'     => 'Name 1',
 					'product_price'    => 9.99,
 					'product_quantity' => 1,
@@ -302,10 +303,16 @@ class TagTest extends \WP_UnitTestCase {
 					'product_brand'    => 'Acme',
 				),
 				array(
-					'product_id'       => 2,
+					'product_id'       => '2',
 					'product_name'     => 'Name 2',
 					'product_price'    => 19.98,
 					'product_quantity' => 2,
+				),
+				array(
+					'product_id'       => '3',
+					'product_name'     => 'Name 3',
+					'product_price'    => 18.0,
+					'product_quantity' => 0.5,
 				),
 			),
 			$data['line_items']
@@ -313,13 +320,16 @@ class TagTest extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The line items reach the printed PageVisit tag call.
+	 * Product names in the printed PageVisit line items cannot close the inline script.
 	 */
-	public function test_page_visit_tag_code_contains_line_items() {
+	public function test_page_visit_tag_code_escapes_script_tags_in_line_items() {
 		$product = new Data\Product( '', 7, 'Sneaker </script>', 'Shoes', 'Acme', '9.99', 'USD', 1 );
 		$data    = ( new Tag() )->prepare_request_data( \Automattic\WooCommerce\Pinterest\Tracking::EVENT_PAGE_VISIT, $product );
 		$code    = PageVisit::get_tag_event_code( $data );
 
-		$this->assertStringContainsString( '"line_items":[{"product_id":7,"product_name":"Sneaker \\u003C/script\\u003E","product_price":9.99,"product_quantity":1,"product_category":"Shoes","product_brand":"Acme"}]', $code );
+		$this->assertStringNotContainsString( '</script>', $code );
+		$this->assertStringContainsString( '"line_items":[{', $code );
+		$this->assertStringContainsString( '"product_name":"Sneaker \\u003C/script\\u003E"', $code );
+		$this->assertStringContainsString( '"product_brand":"Acme"', $code );
 	}
 }

@@ -406,8 +406,9 @@ class Tag extends Tracker {
 	/**
 	 * Prepares a product for the line_items event data.
 	 *
-	 * Pinterest documents the product fields of an event inside line_items.
-	 * The category and brand are left out when the product has none.
+	 * Pinterest documents the product fields of an event inside line_items,
+	 * with string product IDs as in its examples. The category and brand are
+	 * left out when the product has none.
 	 *
 	 * @link https://help.pinterest.com/en/business/article/add-event-codes
 	 * @since x.x.x
@@ -417,11 +418,13 @@ class Tag extends Tracker {
 	 * @return array<string, mixed> Line item data.
 	 */
 	private function get_line_item( Product $item ) {
+		$quantity  = $item->get_quantity();
 		$line_item = array(
-			'product_id'       => $item->get_id(),
+			'product_id'       => (string) $item->get_id(),
 			'product_name'     => $item->get_name(),
 			'product_price'    => (float) $item->get_price(),
-			'product_quantity' => (int) $item->get_quantity(),
+			// Numeric strings become numbers; fractional quantities stay as they are.
+			'product_quantity' => is_numeric( $quantity ) ? 0 + $quantity : $quantity,
 		);
 
 		if ( '' !== (string) $item->get_category() ) {
