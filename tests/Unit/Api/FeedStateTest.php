@@ -11,7 +11,7 @@ use WP_UnitTestCase;
 /**
  * Feed diagnostics preserve text without interpreting status markup.
  *
- * @version 1.6.0
+ * @version x.x.x
  */
 class FeedStateTest extends WP_UnitTestCase {
 
@@ -150,6 +150,189 @@ class FeedStateTest extends WP_UnitTestCase {
 			'queued'        => array( 'QUEUED_FOR_PROCESSING', '' ),
 			'unknown text'  => array( 'NEW_STATE', 'NEW_STATE' ),
 			'unknown label' => array( '<em>unrecognized</em> & pending', '&lt;em&gt;unrecognized&lt;/em&gt; &amp; pending' ),
+		);
+	}
+
+	/**
+	 * When Pinterest skipped its newest update because the feed had not changed, the overview counts
+	 * come from the last full update and a notice explains why.
+	 */
+	public function test_recent_feed_processing_status_uses_last_processed_result_after_early_completion() {
+		update_option( 'date_format', 'Y-m-d' );
+		$this->mock_processing_results(
+			array(
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-23T02:00:00', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'COMPLETED', '2026-11-22T02:00:00', 236, 231, array( 'IMAGE_LINK_MISSING' => 5 ), array( 'OPTIONAL_CONDITION_MISSING' => 7 ) ),
+			)
+		);
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 236,
+				'not_synced' => 5,
+				'warnings'   => 7,
+				'errors'     => 5,
+			),
+			$result['overview']
+		);
+		$this->assertSame(
+			'Pinterest skipped its catalog update on 2026-11-24 because your product feed had not changed. The overview and issues below are from the last full update, on 2026-11-22. Pinterest checks your products again when your feed changes.',
+			$result['overview_notice']
+		);
+		// The workflow row still reports the newest update.
+		$this->assertSame( 'success', $result['workflow'][0]['status'] );
+		$this->assertStringContainsString( 'containing 236 products', $result['workflow'][0]['extra_info'] );
+	}
+
+	/**
+	 * Without a full update among the recent results, the overview counts come from the newest result
+	 * and the notice says that product details are not available.
+	 */
+	public function test_recent_feed_processing_status_without_full_update_explains_missing_details() {
+		update_option( 'date_format', 'Y-m-d' );
+		$this->mock_processing_results(
+			array(
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00Z', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+			)
+		);
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 236,
+				'not_synced' => 5,
+				'warnings'   => 1,
+				'errors'     => 0,
+			),
+			$result['overview']
+		);
+		$this->assertStringStartsWith(
+			'Pinterest skipped its catalog update on 2026-11-24 because your product feed had not changed.',
+			$result['overview_notice']
+		);
+		$this->assertStringNotContainsString( 'last full update, on', $result['overview_notice'] );
+	}
+
+	/**
+	 * A newest result that processed the feed items needs no notice.
+	 */
+	public function test_recent_feed_processing_status_without_early_completion_has_no_notice() {
+		$this->mock_processing_results(
+			array(
+				$this->processing_result( 'COMPLETED', '2026-11-24T02:00:00', 10, 9, array( 'IMAGE_LINK_MISSING' => 1 ), array() ),
+				$this->processing_result( 'COMPLETED', '2026-11-23T02:00:00', 8, 8, array(), array() ),
+			)
+		);
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 10,
+				'not_synced' => 1,
+				'warnings'   => 0,
+				'errors'     => 1,
+			),
+			$result['overview']
+		);
+		$this->assertArrayNotHasKey( 'overview_notice', $result );
+	}
+
+	/**
+	 * Without any processing result, the overview is empty, the workflow reports an error and there is no notice.
+	 */
+	public function test_recent_feed_processing_status_without_processing_results() {
+		$this->mock_processing_results( array() );
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 0,
+				'not_synced' => 0,
+				'warnings'   => 0,
+				'errors'     => 0,
+			),
+			$result['overview']
+		);
+		$this->assertSame( 'error', $result['workflow'][0]['status'] );
+		$this->assertArrayNotHasKey( 'overview_notice', $result );
+	}
+
+	/**
+	 * Creates the feed state controller without registering its routes and hooks.
+	 *
+	 * @return FeedState
+	 */
+	private function get_feed_state_controller(): FeedState {
+		return ( new ReflectionClass( FeedState::class ) )->newInstanceWithoutConstructor();
+	}
+
+	/**
+	 * Registers a feed and mocks its processing results.
+	 *
+	 * @param array $processing_results Processing results, newest first.
+	 * @return void
+	 */
+	private function mock_processing_results( array $processing_results ): void {
+		$feed_id = uniqid();
+		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'ai-123456789' );
+		Pinterest_For_Woocommerce::save_data( 'feed_registered', $feed_id );
+
+		add_filter(
+			'pre_http_request',
+			function ( $response, $args, $url ) use ( $feed_id, $processing_results ) {
+				if ( ! str_contains( $url, "catalogs/feeds/{$feed_id}/processing_results" ) ) {
+					return $response;
+				}
+				return array(
+					'headers'  => array( 'content-type' => 'application/json' ),
+					'body'     => wp_json_encode( array( 'items' => $processing_results ) ),
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'cookies'  => array(),
+					'filename' => '',
+				);
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * Builds a processing result.
+	 *
+	 * @param string $status     Processing status.
+	 * @param string $created_at Creation time.
+	 * @param int    $original   Number of products in the feed.
+	 * @param int    $ingested   Number of products ingested.
+	 * @param array  $errors     Validation error counts by code.
+	 * @param array  $warnings   Validation warning counts by code.
+	 * @return array
+	 */
+	private function processing_result( string $status, string $created_at, int $original, int $ingested, array $errors, array $warnings ): array {
+		return array(
+			'id'                 => uniqid(),
+			'status'             => $status,
+			'created_at'         => $created_at,
+			'product_counts'     => array(
+				'original' => $original,
+				'ingested' => $ingested,
+			),
+			'ingestion_details'  => array(
+				'errors'   => array(),
+				'warnings' => array(),
+			),
+			'validation_details' => array(
+				'errors'   => $errors,
+				'warnings' => $warnings,
+			),
 		);
 	}
 }

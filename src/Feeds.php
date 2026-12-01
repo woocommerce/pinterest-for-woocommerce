@@ -24,7 +24,7 @@ use Throwable;
  * Class handling fetch methods for feed profiles.
  *
  * @class   Feeds
- * @version 1.6.0
+ * @version x.x.x
  */
 class Feeds {
 
@@ -59,6 +59,16 @@ class Feeds {
 	 * Feed COMPLETED_EARLY status which mirrors the Pinterest API feed processing result status.
 	 */
 	const FEED_PROCESSING_STATUS_COMPLETED_EARLY = 'COMPLETED_EARLY';
+
+	/**
+	 * Number of recent processing results to look through for the last one Pinterest processed.
+	 *
+	 * Pinterest ingests a feed about once a day, so this covers a few weeks of updates
+	 * skipped because the feed did not change.
+	 *
+	 * @since x.x.x
+	 */
+	const PROCESSING_RESULTS_HISTORY_SIZE = 25;
 
 	/**
 	 * Feed DISAPPROVED status which mirrors the Pinterest API feed processing result status.
@@ -546,6 +556,74 @@ class Feeds {
 		}
 
 		return $feed_report['items'][0] ?? array();
+	}
+
+	/**
+	 * Get the recent processing results of the feed, newest first.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $feed_id Pinterest feed ID.
+	 *
+	 * @return array<int, array<string, mixed>> Up to PROCESSING_RESULTS_HISTORY_SIZE processing results,
+	 *                                          or an empty array if the request fails.
+	 */
+	public static function get_feed_processing_results_history( $feed_id ): array {
+		try {
+			$ad_account_id = Pinterest_For_WooCommerce()::get_setting( 'tracking_advertiser' );
+			$feed_report   = APIV5::get_feed_processing_results_history(
+				$feed_id,
+				$ad_account_id,
+				self::PROCESSING_RESULTS_HISTORY_SIZE
+			);
+		} catch ( PinterestApiException $e ) {
+			return array();
+		}
+
+		$items = $feed_report['items'] ?? array();
+		if ( ! is_array( $items ) ) {
+			return array();
+		}
+
+		return array_values( array_filter( $items, 'is_array' ) );
+	}
+
+	/**
+	 * Get the newest processing result in which Pinterest processed the feed items.
+	 *
+	 * When the feed file has not changed since its last update, Pinterest ends the ingestion early
+	 * (COMPLETED_EARLY) without validating any item, so that result has no item issues.
+	 * The newest result with any other status is the one that describes the current feed items.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<mixed> $processing_results Processing results, newest first. Entries that are not arrays are ignored.
+	 *
+	 * @return array<string, mixed> The newest result not completed early, else the newest result, else an empty array.
+	 */
+	public static function get_last_processed_result( array $processing_results ): array {
+		foreach ( $processing_results as $processing_result ) {
+			if ( is_array( $processing_result ) && ! self::is_completed_early( $processing_result ) ) {
+				return $processing_result;
+			}
+		}
+
+		$newest = reset( $processing_results );
+
+		return is_array( $newest ) ? $newest : array();
+	}
+
+	/**
+	 * Whether Pinterest ended the given processing result early because the feed had not changed.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string, mixed> $processing_result A processing result.
+	 *
+	 * @return bool
+	 */
+	public static function is_completed_early( array $processing_result ): bool {
+		return self::FEED_PROCESSING_STATUS_COMPLETED_EARLY === ( $processing_result['status'] ?? '' );
 	}
 
 	/**

@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Endpoint returning the current state of the XML feed.
  *
  * @class   FeedState
- * @version 1.6.0
+ * @version x.x.x
  */
 class FeedState extends VendorAPI {
 
@@ -81,7 +81,8 @@ class FeedState extends VendorAPI {
 	 *      'not_synced' => 0, // Number of products not synced because of errors.
 	 *      'warnings'   => 0, // Number of warnings.
 	 *      'errors'     => 0, // Number of errors.
-	 *   ]
+	 *   ],
+	 *   'overview_notice' => 'Plain text', // Optional. Set when Pinterest skipped its newest update.
 	 * ]
 	 *
 	 * @return array|WP_Error
@@ -360,7 +361,9 @@ class FeedState extends VendorAPI {
 			return $result;
 		}
 
-		$recent_feed_processing_results = Feeds::get_feed_recent_processing_results( $feed_id );
+		$processing_results_history     = Feeds::get_feed_processing_results_history( $feed_id );
+		$recent_feed_processing_results = $processing_results_history[0] ?? array();
+		$last_processed_result          = Feeds::get_last_processed_result( $processing_results_history );
 		if ( empty( $recent_feed_processing_results ) ) {
 			$status       = 'error';
 			$status_label = esc_html__(
@@ -373,7 +376,13 @@ class FeedState extends VendorAPI {
 			$status_label      = self::map_status_into_label( $processing_status );
 			$extra_info        = self::map_status_into_extra_info( $recent_feed_processing_results );
 		}
-		$result['overview'] = Pinterest\FeedStatusService::get_processing_result_overview_stats( $recent_feed_processing_results );
+		// The overview counts and the issues table both describe the last result that processed the feed items.
+		$result['overview'] = Pinterest\FeedStatusService::get_processing_result_overview_stats( $last_processed_result );
+
+		$overview_notice = self::get_completed_early_notice( $recent_feed_processing_results, $last_processed_result );
+		if ( '' !== $overview_notice ) {
+			$result['overview_notice'] = $overview_notice;
+		}
 
 		$result['workflow'][] = array(
 			'label'        => esc_html__( 'Remote sync status', 'pinterest-for-woocommerce' ),
@@ -383,6 +392,77 @@ class FeedState extends VendorAPI {
 		);
 
 		return $result;
+	}
+
+	/**
+	 * Explains that Pinterest skipped the newest update because the feed had not changed.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string, mixed> $recent_result         The newest processing result.
+	 * @param array<string, mixed> $last_processed_result The newest processing result that processed the feed items.
+	 * @return string Plain text notice, or an empty string when the newest update was not skipped.
+	 *                The Catalog page renders it as text, so it is not HTML-escaped here.
+	 */
+	private static function get_completed_early_notice( array $recent_result, array $last_processed_result ): string {
+		if ( empty( $recent_result ) || ! Feeds::is_completed_early( $recent_result ) ) {
+			return '';
+		}
+
+		$skipped_on = self::format_processing_date( $recent_result );
+
+		if ( Feeds::is_completed_early( $last_processed_result ) ) {
+			return sprintf(
+				/* Translators: %1$s: Date of the newest catalog update. */
+				__(
+					'Pinterest skipped its catalog update on %1$s because your product feed had not changed. Product details are only available after a full update. Pinterest checks your products again when your feed changes.',
+					'pinterest-for-woocommerce'
+				),
+				$skipped_on
+			);
+		}
+
+		return sprintf(
+			/* Translators: %1$s: Date of the newest catalog update, %2$s: Date of the last full catalog update. */
+			__(
+				'Pinterest skipped its catalog update on %1$s because your product feed had not changed. The overview and issues below are from the last full update, on %2$s. Pinterest checks your products again when your feed changes.',
+				'pinterest-for-woocommerce'
+			),
+			$skipped_on,
+			self::format_processing_date( $last_processed_result )
+		);
+	}
+
+	/**
+	 * Formats the creation date of a processing result with the site's date format.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string, mixed> $processing_results The feed processing results array.
+	 * @return string
+	 */
+	private static function format_processing_date( array $processing_results ): string {
+		return (string) wp_date( get_option( 'date_format' ), self::get_processing_timestamp( $processing_results ) );
+	}
+
+	/**
+	 * Gets the creation time of a processing result, or the current time if it is missing or unparsable.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string, mixed> $processing_results The feed processing results array.
+	 * @return int Unix timestamp.
+	 */
+	private static function get_processing_timestamp( array $processing_results ): int {
+		$created_at      = $processing_results['created_at'] ?? gmdate( 'Y-m-d\TH:i:s' );
+		$created_at      = is_string( $created_at ) ? $created_at : '';
+		$processing_date = date_create_from_format( 'Y-m-d\TH:i:s', $created_at );
+		if ( false === $processing_date ) {
+			// Pinterest documents ISO 8601 timestamps with a timezone suffix, e.g. 2022-03-14T15:15:22Z.
+			$processing_date = date_create( $created_at );
+		}
+		// Use the current time for an unparsable date, as for a missing one.
+		return $processing_date ? $processing_date->getTimestamp() : time();
 	}
 
 	/**
@@ -451,14 +531,7 @@ class FeedState extends VendorAPI {
 	private static function map_status_into_extra_info( array $processing_results ): string {
 		$status                  = $processing_results['status'] ?? '';
 		$original_products_count = (int) ( $processing_results['product_counts']['original'] ?? 0 );
-		$created_at              = $processing_results['created_at'] ?? gmdate( 'Y-m-d\TH:i:s' );
-		$processing_date         = date_create_from_format( 'Y-m-d\TH:i:s', $created_at );
-		if ( false === $processing_date ) {
-			// Pinterest documents ISO 8601 timestamps with a timezone suffix, e.g. 2022-03-14T15:15:22Z.
-			$processing_date = date_create( $created_at );
-		}
-		// Use the current time for an unparsable date, as for a missing one.
-		$processing_timestamp = $processing_date ? $processing_date->getTimestamp() : time();
+		$processing_timestamp    = self::get_processing_timestamp( $processing_results );
 
 		switch ( $status ) {
 			case 'COMPLETED':
