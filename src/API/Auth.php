@@ -178,12 +178,13 @@ class Auth extends VendorAPI {
 			 */
 			do_action( 'pinterest_for_woocommerce_token_saved' );
 
-			$stage = 'saving tracking settings';
+			$stage = 'verifying the access token after setup';
 			// A setup request can reset the connection on a 401 without throwing from the hook.
 			if ( ! $this->has_saved_access_token( $access_token ) ) {
 				throw new RuntimeException( 'The OAuth access token was lost during setup.' );
 			}
 
+			$stage = 'saving tracking settings';
 			$this->save_tracking_settings(
 				array(
 					'track_conversions'      => $features['tags'] ?? false,
