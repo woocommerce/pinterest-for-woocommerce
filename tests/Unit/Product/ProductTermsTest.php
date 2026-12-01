@@ -121,6 +121,25 @@ class ProductTermsTest extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * A brand filter callback that throws leaves the brand out of tracking
+	 * events instead of interrupting the shopper request.
+	 */
+	public function test_brand_text_omits_brand_when_filter_throws() {
+		$product = WC_Helper_Product::create_simple_product();
+		$brand   = wp_insert_term( 'Acme', 'product_brand' );
+		wp_set_object_terms( $product->get_id(), $brand['term_id'], 'product_brand' );
+
+		add_filter(
+			'pinterest_for_woocommerce_product_brand',
+			static function () {
+				throw new \RuntimeException( 'Feed-only dependency unavailable.' );
+			}
+		);
+
+		$this->assertSame( '', ProductTerms::get_brand_text( $product ) );
+	}
+
+	/**
 	 * Only variations read their categories from the parent. Another product with a
 	 * parent keeps its own categories.
 	 */

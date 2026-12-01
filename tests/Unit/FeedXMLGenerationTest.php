@@ -1477,6 +1477,25 @@ class Pinterest_Test_Feed extends WC_Unit_Test_Case {
 		$this->assertEquals( '<g:brand>Custom Brand</g:brand>', $brand_method( $product ) );
 		remove_all_filters( 'pinterest_for_woocommerce_product_brand' );
 
+		// An object with a string representation is used as its string.
+		add_filter(
+			'pinterest_for_woocommerce_product_brand',
+			static function () {
+				return new class() {
+					/**
+					 * Brand name.
+					 *
+					 * @return string
+					 */
+					public function __toString() {
+						return 'Stringable Brand';
+					}
+				};
+			}
+		);
+		$this->assertEquals( '<g:brand>Stringable Brand</g:brand>', $brand_method( $product ) );
+		remove_all_filters( 'pinterest_for_woocommerce_product_brand' );
+
 		// Suppress the brand value.
 		add_filter( 'pinterest_for_woocommerce_product_brand', '__return_empty_string' );
 		$this->assertEquals( '', $brand_method( $product ) );

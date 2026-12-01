@@ -298,7 +298,15 @@ class PageVisit {
 			$product_id = url_to_postid( $source_url );
 		}
 
-		$data    = self::get_product_event_data( $event_id, $product_id ? wc_get_product( $product_id ) : false );
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+
+		// The beacon is public and the URL fallback resolves any post ID, so a draft,
+		// private or since unpublished product is reported as a generic page visit.
+		if ( $product instanceof \WC_Product && ! self::is_published( $product ) ) {
+			$product = false;
+		}
+
+		$data    = self::get_product_event_data( $event_id, $product );
 		$user    = new User( \WC_Geolocation::get_ip_address(), wc_get_user_agent() );
 		$tracker = new Conversions( $user, $source_url );
 
@@ -309,6 +317,23 @@ class PageVisit {
 			self::reject( 'the Conversions API dispatch failed' );
 			return;
 		}
+	}
+
+	/**
+	 * Whether a product, and the parent of a variation, is published.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param \WC_Product $product Product resolved from the beacon.
+	 *
+	 * @return bool
+	 */
+	private static function is_published( \WC_Product $product ): bool {
+		if ( 'publish' !== $product->get_status() ) {
+			return false;
+		}
+
+		return ! $product->get_parent_id() || 'publish' === get_post_status( $product->get_parent_id() );
 	}
 
 	/**

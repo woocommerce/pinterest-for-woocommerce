@@ -1184,7 +1184,7 @@ class TrackingTest extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * PageVisit and Checkout of a variation report the parent's category names
+	 * PageVisit, Checkout and AddToCart of a variation report the parent's category names
 	 * as plain text and its brand, instead of linked HTML and a placeholder.
 	 */
 	public function test_variation_events_report_parent_category_and_brand() {
@@ -1199,6 +1199,27 @@ class TrackingTest extends \WP_UnitTestCase {
 		$page_visit = PageVisit::get_product_event_data( 'page_event', $variation );
 		$this->assertSame( 'Sale, Shirts & Tops', $page_visit->get_category() );
 		$this->assertSame( 'Acme', $page_visit->get_brand() );
+
+		$tracker       = $this->get_recording_tracker();
+		$cart_item_key = WC()->cart->add_to_cart(
+			$parent->get_id(),
+			1,
+			$variation->get_id(),
+			array(
+				'attribute_pa_size'   => 'small',
+				'attribute_pa_colour' => 'red',
+				'attribute_pa_number' => '0',
+			)
+		);
+		$tracking      = new Tracking( array( $tracker ) );
+		$tracking->handle_add_to_cart( $cart_item_key, $parent->get_id(), 1, $variation->get_id() );
+		$tracking->remove_tracker( get_class( $tracker ) );
+
+		$add_to_cart = $tracker->get_tracked_events()[0]['data'];
+		$this->assertSame( $variation->get_id(), $add_to_cart->get_id() );
+		$this->assertSame( 'Sale, Shirts & Tops', $add_to_cart->get_category() );
+		$this->assertSame( 'Acme', $add_to_cart->get_brand() );
+		WC()->cart->empty_cart();
 
 		$order = wc_create_order();
 		$order->add_product( $variation, 1 );

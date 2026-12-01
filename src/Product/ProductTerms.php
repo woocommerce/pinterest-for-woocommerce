@@ -7,6 +7,8 @@
 
 namespace Automattic\WooCommerce\Pinterest\Product;
 
+use Automattic\WooCommerce\Pinterest\Logger;
+use Throwable;
 use WC_Product;
 
 defined( 'ABSPATH' ) || exit;
@@ -60,6 +62,10 @@ class ProductTerms {
 	/**
 	 * Returns the product's brand as plain text, as tracking events send it.
 	 *
+	 * Tracking events are built during shopper requests such as add to cart and
+	 * checkout. A brand filter callback that throws there leaves the brand out
+	 * of the event instead of interrupting the request.
+	 *
 	 * @since x.x.x
 	 *
 	 * @param WC_Product $product The product.
@@ -67,7 +73,15 @@ class ProductTerms {
 	 * @return string The brand name with HTML entities decoded, or an empty string when the product has no brand.
 	 */
 	public static function get_brand_text( WC_Product $product ): string {
-		return self::decode( static::get_brand( $product ) );
+		try {
+			return self::decode( static::get_brand( $product ) );
+		} catch ( Throwable $e ) {
+			Logger::log(
+				sprintf( 'Product [%1$d] brand left out of the tracking event. Error: %2$s', $product->get_id(), $e->getMessage() ),
+				'error'
+			);
+			return '';
+		}
 	}
 
 	/**
@@ -111,16 +125,17 @@ class ProductTerms {
 	/**
 	 * Converts a filtered brand to text.
 	 *
-	 * A filter can return false or null to remove the brand. Values that are
-	 * not scalar, such as arrays or objects, cannot be sent as a brand, so they
-	 * are dropped rather than cast.
+	 * A filter can return false or null to remove the brand. Objects with a
+	 * `__toString()` method are converted to their string. Arrays and other
+	 * objects cannot be sent as a brand, so they are dropped rather than cast.
 	 *
 	 * @param mixed $value Filtered brand.
 	 *
 	 * @return string The brand, or an empty string.
 	 */
 	private static function to_text( $value ): string {
-		if ( empty( $value ) || ! is_scalar( $value ) ) {
+		$is_stringable = is_object( $value ) && method_exists( $value, '__toString' );
+		if ( empty( $value ) || ( ! is_scalar( $value ) && ! $is_stringable ) ) {
 			return '';
 		}
 
