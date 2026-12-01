@@ -634,11 +634,11 @@ class FeedsTest extends WP_UnitTestCase {
 	 */
 	public function processing_results_histories(): array {
 		return array(
-			'newest result processed'            => array(
+			'newest result processed'           => array(
 				array( self::result( 'a', 'COMPLETED' ), self::result( 'b', 'COMPLETED' ) ),
 				'a',
 			),
-			'skips results completed early'      => array(
+			'skips results completed early'     => array(
 				array(
 					self::result( 'a', 'COMPLETED_EARLY' ),
 					self::result( 'b', 'COMPLETED_EARLY' ),
@@ -647,7 +647,7 @@ class FeedsTest extends WP_UnitTestCase {
 				),
 				'c',
 			),
-			'prefers the last completed result'  => array(
+			'prefers the last completed result' => array(
 				array(
 					self::result( 'a', 'COMPLETED_EARLY' ),
 					self::result( 'b', 'FAILED' ),
@@ -655,34 +655,34 @@ class FeedsTest extends WP_UnitTestCase {
 				),
 				'c',
 			),
-			'skips failed results'               => array(
+			'skips failed results'              => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'FAILED' ) ),
 				'a',
 			),
-			'keeps a newest failed result'       => array(
+			'keeps a newest failed result'      => array(
 				array( self::result( 'a', 'FAILED' ), self::result( 'b', 'COMPLETED' ) ),
 				'a',
 			),
-			'same signature warning is skipped'  => array(
+			'same signature warning is skipped' => array(
 				array(
 					self::result( 'a', 'COMPLETED', array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
 					self::result( 'b', 'COMPLETED', array( 'FETCH_SAME_SIGNATURE' => 0 ) ),
 				),
 				'b',
 			),
-			'missing status is not completed'    => array(
+			'missing status is not completed'   => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), array( 'id' => 'b' ) ),
 				'a',
 			),
-			'falls back to the newest result'    => array(
+			'falls back to the newest result'   => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'COMPLETED_EARLY' ) ),
 				'a',
 			),
-			'skips entries that are not arrays'  => array(
+			'skips entries that are not arrays' => array(
 				array( self::result( 'a', 'COMPLETED_EARLY' ), 'not a result', self::result( 'c', 'COMPLETED' ) ),
 				'c',
 			),
-			'empty history'                      => array( array(), '' ),
+			'empty history'                     => array( array(), '' ),
 		);
 	}
 
