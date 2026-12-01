@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * API V5 Methods
  *
  * @class   APIV5
- * @version 1.6.3
+ * @version x.x.x
  */
 class APIV5 extends Base {
 
@@ -708,6 +708,37 @@ class APIV5 extends Base {
 			'',
 			MINUTE_IN_SECONDS
 		);
+	}
+
+	/**
+	 * Get the most recent processing results for the given feed, newest first.
+	 *
+	 * Uses the same endpoint as get_feed_processing_results(), but returns up to `$page_size` results.
+	 *
+	 * @link https://developers.pinterest.com/docs/api/v5/#operation/feed_processing_results/list
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $feed_id       Feed ID.
+	 * @param string $ad_account_id Pinterest Ad Account ID.
+	 * @param int    $page_size     Number of results to return, between 1 and 100.
+	 * @return array<string, mixed> Feed Processing Results, in the shape documented on get_feed_processing_results().
+	 *
+	 * @throws PinterestApiException If the request fails with other than 2xx status.
+	 */
+	public static function get_feed_processing_results_history( $feed_id, $ad_account_id, int $page_size ): array {
+		$page_size = max( 1, min( 100, $page_size ) );
+
+		$response = self::make_request(
+			"catalogs/feeds/{$feed_id}/processing_results?ad_account_id={$ad_account_id}&page_size={$page_size}",
+			'GET',
+			array(),
+			'',
+			MINUTE_IN_SECONDS
+		);
+
+		// make_request() returns null for an empty or invalid JSON body.
+		return is_array( $response ) ? $response : array();
 	}
 
 	/**
