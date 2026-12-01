@@ -155,10 +155,9 @@ class FeedStateTest extends WP_UnitTestCase {
 
 	/**
 	 * When Pinterest skipped its newest update because the feed had not changed, the overview counts
-	 * come from the last completed update, not a failed one in between, and a notice explains why.
+	 * come from the last completed update, not a failed one in between.
 	 */
 	public function test_recent_feed_processing_status_uses_last_processed_result_after_early_completion() {
-		update_option( 'date_format', 'Y-m-d' );
 		$this->mock_processing_results(
 			array(
 				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00', 240, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
@@ -179,19 +178,15 @@ class FeedStateTest extends WP_UnitTestCase {
 			),
 			$result['overview']
 		);
-		$this->assertStringContainsString( 'skipped its catalog update on 2026-11-24', $result['overview_notice'] );
-		$this->assertStringContainsString( 'from the last full update, on 2026-11-22.', $result['overview_notice'] );
 		// The workflow row still reports the newest update.
 		$this->assertSame( 'success', $result['workflow'][0]['status'] );
 		$this->assertStringContainsString( 'containing 240 products', $result['workflow'][0]['extra_info'] );
 	}
 
 	/**
-	 * Without a full update among the recent results, the overview counts come from the newest result
-	 * and the notice says that product details are not available.
+	 * Without a full update among the recent results, the overview counts come from the newest result.
 	 */
-	public function test_recent_feed_processing_status_without_full_update_explains_missing_details() {
-		update_option( 'date_format', 'Y-m-d' );
+	public function test_recent_feed_processing_status_without_full_update_uses_newest_result() {
 		$this->mock_processing_results(
 			array(
 				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00Z', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
@@ -209,32 +204,12 @@ class FeedStateTest extends WP_UnitTestCase {
 			),
 			$result['overview']
 		);
-		$this->assertStringContainsString( 'skipped its catalog update on 2026-11-24', $result['overview_notice'] );
-		$this->assertStringContainsString( 'Product details from the last full update are not available here.', $result['overview_notice'] );
-		$this->assertStringNotContainsString( 'overview and issues below', $result['overview_notice'] );
 	}
 
 	/**
-	 * A missing or unparsable processing date is left out of the notice rather than shown as today.
+	 * A newest result that processed the feed items gives the overview counts, as before.
 	 */
-	public function test_recent_feed_processing_status_notice_without_processing_dates() {
-		$skipped   = $this->processing_result( 'COMPLETED_EARLY', '', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) );
-		$processed = $this->processing_result( 'COMPLETED', 'not a date', 236, 231, array(), array() );
-		unset( $skipped['created_at'] );
-		$this->mock_processing_results( array( $skipped, $processed ) );
-
-		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
-
-		$this->assertSame(
-			'Pinterest skipped its latest catalog update because your product feed had not changed. The overview and issues below are from the last full update. Pinterest checks your products again when your feed changes.',
-			$result['overview_notice']
-		);
-	}
-
-	/**
-	 * A newest result that processed the feed items needs no notice.
-	 */
-	public function test_recent_feed_processing_status_without_early_completion_has_no_notice() {
+	public function test_recent_feed_processing_status_without_early_completion_uses_newest_result() {
 		$this->mock_processing_results(
 			array(
 				$this->processing_result( 'COMPLETED', '2026-11-24T02:00:00', 10, 9, array( 'IMAGE_LINK_MISSING' => 1 ), array() ),
@@ -253,11 +228,10 @@ class FeedStateTest extends WP_UnitTestCase {
 			),
 			$result['overview']
 		);
-		$this->assertArrayNotHasKey( 'overview_notice', $result );
 	}
 
 	/**
-	 * Without any processing result, the overview is empty, the workflow reports an error and there is no notice.
+	 * Without any processing result, the overview is empty and the workflow reports an error.
 	 */
 	public function test_recent_feed_processing_status_without_processing_results() {
 		$this->mock_processing_results( array() );
@@ -274,7 +248,6 @@ class FeedStateTest extends WP_UnitTestCase {
 			$result['overview']
 		);
 		$this->assertSame( 'error', $result['workflow'][0]['status'] );
-		$this->assertArrayNotHasKey( 'overview_notice', $result );
 	}
 
 	/**

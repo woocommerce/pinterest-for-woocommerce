@@ -634,7 +634,7 @@ class Feeds {
 	 *
 	 * @return bool
 	 */
-	public static function is_unchanged_feed_result( array $processing_result ): bool {
+	private static function is_unchanged_feed_result( array $processing_result ): bool {
 		if ( self::FEED_PROCESSING_STATUS_COMPLETED_EARLY === ( $processing_result['status'] ?? '' ) ) {
 			return true;
 		}
