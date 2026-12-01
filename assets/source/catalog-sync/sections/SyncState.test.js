@@ -2,7 +2,8 @@
  * External dependencies
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { act, render, fireEvent } from '@testing-library/react';
+import { dispatch } from '@wordpress/data';
 import '@testing-library/jest-dom/vitest';
 import { recordEvent } from '@woocommerce/tracks';
 
@@ -19,13 +20,19 @@ vi.mock( '@wordpress/api-fetch', () => ( {
  * Internal dependencies
  */
 import SyncState from './SyncState';
+import { REPORTS_STORE_NAME } from '../data';
 import { useSettingsSelect } from '../../setup-guide/app/helpers/effects';
 import { expectKnownReactDeprecations } from '../../tests/known-react-deprecations';
 
 describe( 'SyncState component', () => {
 	expectKnownReactDeprecations( 'Card' );
 
-	afterEach( () => useSettingsSelect.mockReset() );
+	afterEach( () => {
+		useSettingsSelect.mockReset();
+		act( () => {
+			dispatch( REPORTS_STORE_NAME ).resetFeed();
+		} );
+	} );
 
 	test.each( [
 		[
@@ -83,5 +90,39 @@ describe( 'SyncState component', () => {
 		expect( recordEvent ).toHaveBeenCalledWith(
 			'pfw_ads_manager_link_click'
 		);
+	} );
+
+	test( 'renders the overview notice as text', () => {
+		const message =
+			'Pinterest skipped its catalog update on <em>2026-11-24</em>.';
+		dispatch( REPORTS_STORE_NAME ).receiveFeedState( {
+			overview_notice: message,
+		} );
+
+		const { container, getByText } = render( <SyncState /> );
+
+		const notice = getByText( message );
+		expect(
+			notice.closest(
+				'.pinterest-for-woocommerce-catalog-sync__state-notice'
+			)
+		).toHaveClass( 'is-info' );
+		expect( container.querySelector( 'em' ) ).toBeNull();
+	} );
+
+	test.each( [
+		[ 'missing', {} ],
+		[ 'empty', { overview_notice: '' } ],
+		[ 'not text', { overview_notice: { message: 'Skipped' } } ],
+	] )( 'renders no overview notice when it is %s', ( _, feedState ) => {
+		dispatch( REPORTS_STORE_NAME ).receiveFeedState( feedState );
+
+		const { container } = render( <SyncState /> );
+
+		expect(
+			container.querySelector(
+				'.pinterest-for-woocommerce-catalog-sync__state-notice'
+			)
+		).toBeNull();
 	} );
 } );

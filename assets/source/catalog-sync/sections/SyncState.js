@@ -92,6 +92,16 @@ const SyncState = () => {
 				</Notice>
 			) : (
 				<>
+					{ typeof feedState?.overview_notice === 'string' &&
+						feedState.overview_notice && (
+							<Notice
+								status="info"
+								isDismissible={ false }
+								className="pinterest-for-woocommerce-catalog-sync__state-notice"
+							>
+								{ feedState.overview_notice }
+							</Notice>
+						) }
 					<SyncStateSummary overview={ feedState?.overview } />
 					<SyncStateTable workflow={ feedState?.workflow } />
 				</>
