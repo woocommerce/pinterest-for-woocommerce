@@ -338,6 +338,7 @@ class Tag extends Tracker {
 			'product_name'  => $data->get_name(),
 			'product_price' => $data->get_price(),
 			'currency'      => $data->get_currency(),
+			'line_items'    => array( $this->get_line_item( $data ) ),
 		);
 	}
 
@@ -376,18 +377,7 @@ class Tag extends Tracker {
 			'value'          => $data->get_price(),
 			'order_quantity' => $data->get_quantity(),
 			'currency'       => $data->get_currency(),
-			'line_items'     => array_map(
-				function ( $item ) {
-					return array(
-						'product_id'       => $item->get_id(),
-						'product_name'     => $item->get_name(),
-						'product_price'    => $item->get_price(),
-						'product_quantity' => $item->get_quantity(),
-						'product_category' => $item->get_category(),
-					);
-				},
-				$data->get_items()
-			),
+			'line_items'     => array_map( array( $this, 'get_line_item' ), $data->get_items() ),
 		);
 	}
 
@@ -409,7 +399,40 @@ class Tag extends Tracker {
 			'value'          => $data->get_price() * $data->get_quantity(),
 			'order_quantity' => $data->get_quantity(),
 			'currency'       => $data->get_currency(),
+			'line_items'     => array( $this->get_line_item( $data ) ),
 		);
+	}
+
+	/**
+	 * Prepares a product for the line_items event data.
+	 *
+	 * Pinterest documents the product fields of an event inside line_items.
+	 * The category and brand are left out when the product has none.
+	 *
+	 * @link https://help.pinterest.com/en/business/article/add-event-codes
+	 * @since x.x.x
+	 *
+	 * @param Product $item Product tracking data.
+	 *
+	 * @return array<string, mixed> Line item data.
+	 */
+	private function get_line_item( Product $item ) {
+		$line_item = array(
+			'product_id'       => $item->get_id(),
+			'product_name'     => $item->get_name(),
+			'product_price'    => (float) $item->get_price(),
+			'product_quantity' => (int) $item->get_quantity(),
+		);
+
+		if ( '' !== (string) $item->get_category() ) {
+			$line_item['product_category'] = (string) $item->get_category();
+		}
+
+		if ( '' !== (string) $item->get_brand() ) {
+			$line_item['product_brand'] = (string) $item->get_brand();
+		}
+
+		return $line_item;
 	}
 
 	/**

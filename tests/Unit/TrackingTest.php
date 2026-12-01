@@ -1182,4 +1182,66 @@ class TrackingTest extends \WP_UnitTestCase {
 		$this->assertEquals( 42, $tag_data['value'] );
 		$this->assertEquals( 42, $conversions_data['custom_data']['value'] );
 	}
+
+	/**
+	 * PageVisit and Checkout of a variation report the parent's category names
+	 * as plain text and its brand, instead of linked HTML and a placeholder.
+	 */
+	public function test_variation_events_report_parent_category_and_brand() {
+		$parent    = \WC_Helper_Product::create_variation_product();
+		$variation = wc_get_product( $parent->get_children()[0] );
+		$shirts    = wp_insert_term( 'Shirts & Tops', 'product_cat' );
+		$sale      = wp_insert_term( 'Sale', 'product_cat' );
+		$brand     = wp_insert_term( 'Acme', 'product_brand' );
+		wp_set_object_terms( $parent->get_id(), array( $shirts['term_id'], $sale['term_id'] ), 'product_cat' );
+		wp_set_object_terms( $parent->get_id(), $brand['term_id'], 'product_brand' );
+
+		$page_visit = PageVisit::get_product_event_data( 'page_event', $variation );
+		$this->assertSame( 'Sale, Shirts & Tops', $page_visit->get_category() );
+		$this->assertSame( 'Acme', $page_visit->get_brand() );
+
+		$order = wc_create_order();
+		$order->add_product( $variation, 1 );
+		$order->calculate_totals();
+
+		$tracker  = $this->get_recording_tracker();
+		$tracking = new Tracking( array( $tracker ) );
+		$tracking->handle_checkout( $order->get_id() );
+		$tracking->remove_tracker( get_class( $tracker ) );
+
+		$checkout      = $tracker->get_tracked_events()[0]['data'];
+		$checkout_item = $checkout->get_items()[0];
+		$this->assertSame( 'Sale, Shirts & Tops', $checkout_item->get_category() );
+		$this->assertSame( 'Acme', $checkout_item->get_brand() );
+
+		$conversions_data = ( new Conversions( new User( '127.0.0.1', 'test-agent' ) ) )->prepare_request_data( Tracking::EVENT_PAGE_VISIT, $page_visit );
+		$this->assertSame( 'Sale, Shirts & Tops', $conversions_data['custom_data']['content_category'] );
+		$this->assertSame( 'Acme', $conversions_data['custom_data']['contents'][0]['item_brand'] );
+
+		$tag_data = ( new Tag() )->prepare_request_data( Tracking::EVENT_CHECKOUT, $checkout );
+		$this->assertSame( 'Sale, Shirts & Tops', $tag_data['line_items'][0]['product_category'] );
+		$this->assertSame( 'Acme', $tag_data['line_items'][0]['product_brand'] );
+	}
+
+	/**
+	 * AddToCart reports the product's plain text categories, and a product with
+	 * no brand sends no brand rather than a placeholder.
+	 */
+	public function test_add_to_cart_reports_plain_categories_and_no_placeholder_brand() {
+		$product  = \WC_Helper_Product::create_simple_product();
+		$category = wp_insert_term( 'Home & Garden', 'product_cat' );
+		wp_set_object_terms( $product->get_id(), $category['term_id'], 'product_cat' );
+
+		$tracker       = $this->get_recording_tracker();
+		$cart_item_key = WC()->cart->add_to_cart( $product->get_id(), 1 );
+
+		$tracking = new Tracking( array( $tracker ) );
+		$tracking->handle_add_to_cart( $cart_item_key, $product->get_id(), 1, 0 );
+		$tracking->remove_tracker( get_class( $tracker ) );
+
+		$data = $tracker->get_tracked_events()[0]['data'];
+		$this->assertSame( 'Home & Garden', $data->get_category() );
+		$this->assertSame( '', $data->get_brand() );
+		$this->assertArrayNotHasKey( 'product_brand', ( new Tag() )->prepare_request_data( Tracking::EVENT_ADD_TO_CART, $data )['line_items'][0] );
+	}
 }

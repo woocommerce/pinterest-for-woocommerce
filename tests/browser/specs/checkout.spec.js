@@ -83,6 +83,8 @@ for ( const [ role, mode, consent ] of [
 						id: String( fixture.product ),
 						item_price: '19.5',
 						quantity: 2,
+						item_name: 'Pinterest browser product',
+						item_category: 'Uncategorized',
 					},
 				],
 				num_items: 2,
@@ -99,6 +101,7 @@ for ( const [ role, mode, consent ] of [
 						product_name: 'Pinterest browser product',
 						product_quantity: 2,
 						product_price: 19.5,
+						product_category: 'Uncategorized',
 					},
 				],
 			} );

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Send the product name, categories and brand in Pinterest tag and Conversions API events, with tag product fields in line_items.

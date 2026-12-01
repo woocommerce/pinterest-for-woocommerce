@@ -292,6 +292,7 @@ class SavedDataTest extends WP_UnitTestCase {
 						'id'         => (string) $product->get_id(),
 						'item_price' => '19.5',
 						'quantity'   => 2,
+						'item_name'  => 'Persisted conversion product',
 					),
 				),
 				'num_items'   => 2,
