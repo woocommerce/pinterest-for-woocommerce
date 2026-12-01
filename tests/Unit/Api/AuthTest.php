@@ -126,7 +126,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 	public function test_callback_accepts_matching_state_and_consumes_it() {
 		$this->issue_state();
 
-		$this->assertTrue( $this->dispatch_until_redirect( $this->request( 'issued-state' ) ) );
+		$this->assertNotNull( $this->dispatch_until_redirect( $this->request( 'issued-state' ) ) );
 		$this->assertFalse( get_transient( PINTEREST_FOR_WOOCOMMERCE_CONNECT_NONCE ) );
 	}
 
@@ -139,7 +139,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$this->issue_state();
 		$request = $this->request( 'issued-state' );
 
-		$this->assertTrue( $this->dispatch_until_redirect( $request ) );
+		$this->assertNotNull( $this->dispatch_until_redirect( $request ) );
 
 		$response = rest_get_server()->dispatch( $request );
 
@@ -157,7 +157,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 
 		$this->assertNotSame( $older, $newer );
 		$this->assertEquals( 401, rest_get_server()->dispatch( $this->request( $older ) )->get_status() );
-		$this->assertTrue( $this->dispatch_until_redirect( $this->request( $newer ) ) );
+		$this->assertNotNull( $this->dispatch_until_redirect( $this->request( $newer ) ) );
 	}
 
 	/**
@@ -179,7 +179,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 	public function test_callback_acceptance_does_not_hook_redirect() {
 		$this->issue_state();
 
-		$this->assertTrue( $this->dispatch_until_redirect( $this->request( 'issued-state' ) ) );
+		$this->assertNotNull( $this->dispatch_until_redirect( $this->request( 'issued-state' ) ) );
 		$this->assertFalse( has_filter( 'rest_pre_serve_request', array( $this->auth(), 'redirect_to_settings_page' ) ) );
 	}
 
@@ -210,7 +210,7 @@ class AuthTest extends WP_Test_REST_TestCase {
 		};
 		add_filter( 'pre_http_request', $empty_catalog );
 		try {
-			$this->assertTrue( $this->dispatch_until_redirect( $request ) );
+			$this->assertNotNull( $this->dispatch_until_redirect( $request ) );
 		} finally {
 			remove_filter( 'pre_http_request', $empty_catalog );
 		}
@@ -249,11 +249,14 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$this->issue_state();
 
 		try {
-			$this->assertTrue( $this->dispatch_until_redirect( $this->connection_request() ) );
+			$redirect_url = $this->dispatch_until_redirect( $this->connection_request() );
 		} finally {
 			remove_filter( $option_hook, $retain_value, 10 );
 		}
 
+		$this->assertNotNull( $redirect_url );
+		parse_str( (string) wp_parse_url( $redirect_url, PHP_URL_QUERY ), $query_args );
+		$this->assertArrayHasKey( 'error', $query_args );
 		$this->assertSame( $before_setup, did_action( 'pinterest_for_woocommerce_token_saved' ) );
 		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
@@ -333,11 +336,14 @@ class AuthTest extends WP_Test_REST_TestCase {
 		$this->issue_state();
 
 		try {
-			$this->assertTrue( $this->dispatch_until_redirect( $this->connection_request() ) );
+			$redirect_url = $this->dispatch_until_redirect( $this->connection_request() );
 		} finally {
 			remove_action( 'pinterest_for_woocommerce_token_saved', $setup );
 		}
 
+		$this->assertNotNull( $redirect_url );
+		parse_str( (string) wp_parse_url( $redirect_url, PHP_URL_QUERY ), $query_args );
+		$this->assertSame( 'success' !== $outcome, isset( $query_args['error'] ) );
 		$this->assertSame( array( false, false, true, $previous_capi_enabled ), $settings_during_setup );
 		$this->assertSame( 'success' === $outcome ? 'new-advertiser' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 		$this->assertSame( 'success' === $outcome ? 'new-tag' : false, Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
@@ -376,11 +382,14 @@ class AuthTest extends WP_Test_REST_TestCase {
 		add_filter( $option_hook, $reject, 10, 2 );
 		$this->issue_state();
 		try {
-			$this->assertTrue( $this->dispatch_until_redirect( $this->connection_request() ) );
+			$redirect_url = $this->dispatch_until_redirect( $this->connection_request() );
 		} finally {
 			remove_filter( $option_hook, $reject, 10 );
 		}
 
+		$this->assertNotNull( $redirect_url );
+		parse_str( (string) wp_parse_url( $redirect_url, PHP_URL_QUERY ), $query_args );
+		$this->assertArrayHasKey( 'error', $query_args );
 		$this->assertSame( $expected_token, Pinterest_For_Woocommerce::get_access_token()['access_token'] );
 		$this->assertSame( $expected_advertiser, Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
 	}
@@ -461,16 +470,18 @@ class AuthTest extends WP_Test_REST_TestCase {
 	}
 
 	/**
-	 * Dispatches the request and reports whether the handler reached its redirect.
+	 * Dispatches the request and captures the handler's redirect URL.
 	 *
 	 * The callback always ends in a redirect followed by exit, so the redirect is turned into an
 	 * exception to observe that the handler ran without terminating the process.
 	 *
 	 * @param WP_REST_Request $request The request to dispatch.
-	 * @return bool True when the handler redirected, false when the request was rejected.
+	 * @return string|null The redirect URL, or null when the callback did not redirect.
 	 */
-	private function dispatch_until_redirect( WP_REST_Request $request ): bool {
-		$redirect = function () {
+	private function dispatch_until_redirect( WP_REST_Request $request ): ?string {
+		$redirect_url = null;
+		$redirect     = static function ( $location ) use ( &$redirect_url ) {
+			$redirect_url = $location;
 			throw new RuntimeException( 'redirected' );
 		};
 
@@ -478,12 +489,12 @@ class AuthTest extends WP_Test_REST_TestCase {
 
 		try {
 			rest_get_server()->dispatch( $request );
-			return false;
+			return null;
 		} catch ( RuntimeException $e ) {
 			if ( 'redirected' !== $e->getMessage() ) {
 				throw $e;
 			}
-			return true;
+			return $redirect_url;
 		} finally {
 			remove_filter( 'wp_redirect', $redirect );
 		}
