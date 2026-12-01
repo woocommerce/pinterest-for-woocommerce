@@ -481,6 +481,107 @@ class PageVisitTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A draft product or a variation of a draft parent reached through the URL
+	 * fallback, and a product unpublished after its page was signed, send a
+	 * generic PageVisit without product details.
+	 */
+	public function test_beacon_omits_unpublished_product_details() {
+		$draft     = WC_Helper_Product::create_simple_product( true, array( 'status' => 'draft' ) );
+		$product   = WC_Helper_Product::create_simple_product();
+		$source    = add_query_arg(
+			array(
+				'post_type' => 'product',
+				'name'      => $product->get_slug(),
+			),
+			home_url( '/' )
+		);
+		$events    = array();
+		$http_mock = static function ( $response, $args ) use ( &$events ) {
+			$events[] = json_decode( $args['body'], true )['data'][0];
+			return array(
+				'body'     => wp_json_encode( array( 'events' => array( array( 'status' => 'processed' ) ) ) ),
+				'response' => array( 'code' => 200 ),
+			);
+		};
+
+		$this->go_to( $source );
+		ob_start();
+		PageVisit::print_beacon_script();
+		$script = ob_get_clean();
+		$this->assertSame( 1, preg_match( '/requestData.append\("product_token","([a-f0-9]{64})"\)/', $script, $matches ) );
+
+		$product->set_status( 'draft' );
+		$product->save();
+
+		$parent = WC_Helper_Product::create_variation_product();
+		$parent->set_status( 'draft' );
+		$parent->save();
+		$variation_id = $parent->get_children()[0];
+
+		add_filter( 'pre_http_request', $http_mock, 10, 2 );
+		try {
+			$_POST = array(
+				'event_id'         => 'page_1234567890abcdef',
+				'event_source_url' => add_query_arg(
+					array(
+						'post_type' => 'product',
+						'p'         => $draft->get_id(),
+					),
+					home_url( '/' )
+				),
+			);
+			PageVisit::handle_request();
+
+			$_POST = array(
+				'event_id'         => 'page_1234567890abcdeg',
+				'event_source_url' => $source,
+				'product_id'       => (string) $product->get_id(),
+				'product_token'    => $matches[1],
+			);
+			PageVisit::handle_request();
+
+			$_POST = array(
+				'event_id'         => 'page_1234567890abcdeh',
+				'event_source_url' => add_query_arg(
+					array(
+						'post_type' => 'product_variation',
+						'p'         => $variation_id,
+					),
+					home_url( '/' )
+				),
+			);
+			PageVisit::handle_request();
+		} finally {
+			remove_filter( 'pre_http_request', $http_mock );
+		}
+
+		$this->assertCount( 3, $events );
+		$this->assertArrayNotHasKey( 'custom_data', $events[0] );
+		$this->assertArrayNotHasKey( 'custom_data', $events[1] );
+		$this->assertArrayNotHasKey( 'custom_data', $events[2] );
+	}
+
+	/**
+	 * An authorized user previewing an unpublished product, or a variation of
+	 * one, renders a generic PageVisit, while a published product keeps its details.
+	 */
+	public function test_unpublished_product_page_visit_has_no_product_details() {
+		$published = WC_Helper_Product::create_simple_product();
+		$draft     = WC_Helper_Product::create_simple_product( true, array( 'status' => 'draft' ) );
+		$private   = WC_Helper_Product::create_simple_product( true, array( 'status' => 'private' ) );
+		$parent    = WC_Helper_Product::create_variation_product();
+		$parent->set_status( 'draft' );
+		$parent->save();
+		$variation = wc_get_product( $parent->get_children()[0] );
+
+		$this->assertSame( 'publish', $variation->get_status() );
+		$this->assertInstanceOf( Data\Product::class, PageVisit::get_product_event_data( 'page_event', $published ) );
+		$this->assertInstanceOf( Data\None::class, PageVisit::get_product_event_data( 'page_event', $draft ) );
+		$this->assertInstanceOf( Data\None::class, PageVisit::get_product_event_data( 'page_event', $private ) );
+		$this->assertInstanceOf( Data\None::class, PageVisit::get_product_event_data( 'page_event', $variation ) );
+	}
+
+	/**
 	 * A first landing on `?epik=...` reports the click ID even though the beacon
 	 * request itself carries no query parameter, cookie, or session value yet.
 	 */

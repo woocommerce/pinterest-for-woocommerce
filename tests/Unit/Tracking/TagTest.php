@@ -240,4 +240,96 @@ class TagTest extends \WP_UnitTestCase {
 		);
 		$this->assertEquals( $expected, $events );
 	}
+
+	/**
+	 * PageVisit and AddToCart send the product fields in line_items, where Pinterest
+	 * documents them, and keep the top-level fields they sent before.
+	 */
+	public function test_product_events_send_line_items() {
+		$product = new Data\Product( 'event-id-1', 7, 'Sneaker', 'Shoes, Sale', 'Acme', '9.99', 'USD', 2 );
+		$tag     = new Tag();
+
+		$line_item = array(
+			'product_id'       => '7',
+			'product_name'     => 'Sneaker',
+			'product_price'    => 9.99,
+			'product_quantity' => 2,
+			'product_category' => 'Shoes, Sale',
+			'product_brand'    => 'Acme',
+		);
+
+		$page_visit = $tag->prepare_request_data( \Automattic\WooCommerce\Pinterest\Tracking::EVENT_PAGE_VISIT, $product );
+		$this->assertSame( array( $line_item ), $page_visit['line_items'] );
+		$this->assertSame( 7, $page_visit['product_id'] );
+		$this->assertSame( 'Sneaker', $page_visit['product_name'] );
+		$this->assertSame( '9.99', $page_visit['product_price'] );
+		$this->assertSame( 'USD', $page_visit['currency'] );
+
+		$add_to_cart = $tag->prepare_request_data( \Automattic\WooCommerce\Pinterest\Tracking::EVENT_ADD_TO_CART, $product );
+		$this->assertSame( array( $line_item ), $add_to_cart['line_items'] );
+		$this->assertEquals( 19.98, $add_to_cart['value'] );
+		$this->assertSame( 2, $add_to_cart['order_quantity'] );
+		$this->assertSame( 7, $add_to_cart['product_id'] );
+	}
+
+	/**
+	 * Checkout line items carry the brand, a product with no category or brand
+	 * leaves those fields out, and quantities keep their numeric value.
+	 */
+	public function test_checkout_line_items_send_brand_and_omit_empty_terms() {
+		$checkout = new Data\Checkout(
+			'checkout_10',
+			'10',
+			'29.97',
+			3,
+			'USD',
+			array(
+				new Data\Product( 'eid1', 1, 'Name 1', 'Furniture', 'Acme', '9.99', 'USD', 1 ),
+				new Data\Product( 'eid2', 2, 'Name 2', '', '', '19.98', 'USD', '2' ),
+				new Data\Product( 'eid3', 3, 'Name 3', '', '', '18', 'USD', 0.5 ),
+			)
+		);
+
+		$data = ( new Tag() )->prepare_request_data( \Automattic\WooCommerce\Pinterest\Tracking::EVENT_CHECKOUT, $checkout );
+
+		$this->assertSame(
+			array(
+				array(
+					'product_id'       => '1',
+					'product_name'     => 'Name 1',
+					'product_price'    => 9.99,
+					'product_quantity' => 1,
+					'product_category' => 'Furniture',
+					'product_brand'    => 'Acme',
+				),
+				array(
+					'product_id'       => '2',
+					'product_name'     => 'Name 2',
+					'product_price'    => 19.98,
+					'product_quantity' => 2,
+				),
+				array(
+					'product_id'       => '3',
+					'product_name'     => 'Name 3',
+					'product_price'    => 18.0,
+					'product_quantity' => 0.5,
+				),
+			),
+			$data['line_items']
+		);
+	}
+
+	/**
+	 * Product names in the printed PageVisit line items cannot close the inline script.
+	 */
+	public function test_page_visit_tag_code_escapes_script_tags_in_line_items() {
+		$product = new Data\Product( '', 7, 'Sneaker </script>', 'Shoes', 'Acme', '9.99', 'USD', 1 );
+		$data    = ( new Tag() )->prepare_request_data( \Automattic\WooCommerce\Pinterest\Tracking::EVENT_PAGE_VISIT, $product );
+		$code    = PageVisit::get_tag_event_code( $data );
+
+		$this->assertStringNotContainsString( '</script>', $code );
+		$this->assertStringContainsString( '"line_items":[{', $code );
+		$this->assertStringContainsString( '"product_name":"Sneaker \\u003C/script\\u003E"', $code );
+		$this->assertStringContainsString( '"product_brand":"Acme"', $code );
+	}
 }

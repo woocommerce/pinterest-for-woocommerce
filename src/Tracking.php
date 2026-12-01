@@ -9,6 +9,7 @@
 namespace Automattic\WooCommerce\Pinterest;
 
 use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
+use Automattic\WooCommerce\Pinterest\Product\ProductTerms;
 use Automattic\WooCommerce\Pinterest\Tracking\Conversions;
 use Automattic\WooCommerce\Pinterest\Tracking\Data;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\Category;
@@ -213,8 +214,8 @@ class Tracking {
 			uniqid( 'cart' ),
 			$product->get_id(),
 			$product->get_name(),
-			wc_get_product_category_list( $product->get_id() ),
-			'brand',
+			ProductTerms::get_category_list( $product ),
+			ProductTerms::get_brand_text( $product ),
 			ProductPrice::get_add_to_cart_price( $product, (string) $cart_item_key ),
 			get_woocommerce_currency(),
 			$quantity
@@ -483,8 +484,8 @@ class Tracking {
 					uniqid( 'product' ),
 					$product->get_id(),
 					$order_item->get_name(),
-					wc_get_product_category_list( $product->get_id() ),
-					'brand',
+					ProductTerms::get_category_list( $product ),
+					ProductTerms::get_brand_text( $product ),
 					$order->get_item_total( $order_item, false, true ),
 					get_woocommerce_currency(),
 					$order_item->get_quantity()

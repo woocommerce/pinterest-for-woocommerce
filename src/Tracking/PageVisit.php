@@ -10,6 +10,7 @@ namespace Automattic\WooCommerce\Pinterest\Tracking;
 
 use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
+use Automattic\WooCommerce\Pinterest\Product\ProductTerms;
 use Automattic\WooCommerce\Pinterest\Tracking;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\None;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\Product;
@@ -311,6 +312,23 @@ class PageVisit {
 	}
 
 	/**
+	 * Whether a product, and the parent of a variation, is published.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param \WC_Product $product Visited product.
+	 *
+	 * @return bool
+	 */
+	private static function is_published( \WC_Product $product ): bool {
+		if ( 'publish' !== $product->get_status() ) {
+			return false;
+		}
+
+		return ! $product->get_parent_id() || 'publish' === get_post_status( $product->get_parent_id() );
+	}
+
+	/**
 	 * Logs why a beacon was dropped.
 	 *
 	 * @since 1.5.1
@@ -373,13 +391,20 @@ class PageVisit {
 	/**
 	 * Builds the common product data for Tag and CAPI PageVisit events.
 	 *
+	 * Only a published product is reported with its details. The public beacon's
+	 * URL fallback resolves any post ID, and authorized users can preview draft
+	 * and private products, so an unpublished product, or a variation of one,
+	 * is reported as a generic page visit.
+	 *
+	 * @since x.x.x Reports unpublished products as a generic page visit.
+	 *
 	 * @param string                 $event_id Browser-generated event ID, if available.
 	 * @param \WC_Product|false|null $product  Visited product, if available.
 	 *
 	 * @return Product|None PageVisit event data.
 	 */
 	public static function get_product_event_data( string $event_id, $product ) {
-		if ( ! $product instanceof \WC_Product ) {
+		if ( ! $product instanceof \WC_Product || ! self::is_published( $product ) ) {
 			return new None( $event_id );
 		}
 
@@ -387,8 +412,8 @@ class PageVisit {
 			$event_id,
 			$product->get_id(),
 			$product->get_name(),
-			wc_get_product_category_list( $product instanceof \WC_Product_Variation ? $product->get_parent_id() : $product->get_id() ),
-			'brand',
+			ProductTerms::get_category_list( $product ),
+			ProductTerms::get_brand_text( $product ),
 			ProductPrice::get_price( $product, ProductPrice::CONTEXT_PAGE_VISIT ),
 			get_woocommerce_currency(),
 			1
