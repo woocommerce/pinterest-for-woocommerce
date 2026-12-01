@@ -133,6 +133,7 @@ class Auth extends VendorAPI {
 
 		$access_token  = $token_data['access_token'] ?? null;
 		$advertiser_id = $info_data['advertiser_id'] ?? null;
+		$tag_id        = $info_data['tag_id'] ?? '';
 		$stage         = 'validating the OAuth response';
 
 		try {
@@ -155,12 +156,15 @@ class Auth extends VendorAPI {
 				throw new RuntimeException( 'The saved OAuth access token could not be verified.' );
 			}
 
-			$stage = 'saving the advertiser ID';
+			$stage = 'saving the connection information';
 			Pinterest_For_Woocommerce::save_connection_info_data( $info_data );
-			$saved_info       = Pinterest_For_Woocommerce::get_data( 'connection_info_data', true );
-			$saved_advertiser = $saved_info['advertiser_id'] ?? null;
-			if ( $advertiser_id !== $saved_advertiser ) {
-				throw new RuntimeException( 'The saved advertiser ID could not be verified.' );
+			$saved_info = Pinterest_For_Woocommerce::get_data( 'connection_info_data', true );
+			if (
+				! is_array( $saved_info )
+				|| ( $saved_info['advertiser_id'] ?? null ) !== $advertiser_id
+				|| ( empty( $saved_info['tag_id'] ) ? false : $saved_info['tag_id'] ) !== ( empty( $tag_id ) ? false : $tag_id )
+			) {
+				throw new RuntimeException( 'The saved connection information could not be verified.' );
 			}
 
 			$stage = 'saving the catalog setting';
@@ -185,7 +189,7 @@ class Auth extends VendorAPI {
 					'track_conversions'      => $features['tags'] ?? false,
 					'track_conversions_capi' => $features['CAPI'] ?? false,
 					'tracking_advertiser'    => $advertiser_id,
-					'tracking_tag'           => $info_data['tag_id'] ?? '',
+					'tracking_tag'           => $tag_id,
 				)
 			);
 		} catch ( Throwable $th ) {

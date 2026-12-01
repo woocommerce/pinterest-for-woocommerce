@@ -224,12 +224,18 @@ class AuthTest extends WP_Test_REST_TestCase {
 	 *
 	 * @dataProvider retained_connection_data_keys
 	 * @param string $key The option field whose old value is retained.
+	 * @param string $old_advertiser The advertiser ID already stored.
 	 * @return void
 	 */
-	public function test_callback_stops_when_saved_connection_data_is_stale( $key ) {
+	public function test_callback_stops_when_saved_connection_data_is_stale( $key, $old_advertiser ) {
 		Pinterest_For_Woocommerce::save_token_data( array( 'access_token' => 'old-token' ) );
-		Pinterest_For_Woocommerce::save_connection_info_data( array( 'advertiser_id' => 'old-advertiser' ) );
-		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'old-advertiser' );
+		Pinterest_For_Woocommerce::save_connection_info_data(
+			array(
+				'advertiser_id' => $old_advertiser,
+				'tag_id'        => 'old-tag',
+			)
+		);
+		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', $old_advertiser );
 		Pinterest_For_Woocommerce::save_setting( 'tracking_tag', 'old-tag' );
 
 		$option_hook  = 'pre_update_option_' . PINTEREST_FOR_WOOCOMMERCE_DATA_NAME;
@@ -258,9 +264,41 @@ class AuthTest extends WP_Test_REST_TestCase {
 	 */
 	public function retained_connection_data_keys(): array {
 		return array(
-			'token write'      => array( 'token_data' ),
-			'advertiser write' => array( 'connection_info_data' ),
+			'token write'                   => array( 'token_data', 'old-advertiser' ),
+			'advertiser write'              => array( 'connection_info_data', 'old-advertiser' ),
+			'tag write for same advertiser' => array( 'connection_info_data', 'new-advertiser' ),
 		);
+	}
+
+	/**
+	 * An omitted tag matches the false value stored by legacy token exchange.
+	 *
+	 * @return void
+	 */
+	public function test_callback_accepts_legacy_empty_tag_after_rejected_write() {
+		Pinterest_For_Woocommerce::save_connection_info_data(
+			array(
+				'advertiser_id' => 'new-advertiser',
+				'tag_id'        => false,
+			)
+		);
+		$option_hook = 'pre_update_option_' . PINTEREST_FOR_WOOCOMMERCE_DATA_NAME;
+		$retain_info = static function ( $data, $old_data ) {
+			$data['connection_info_data'] = $old_data['connection_info_data'];
+			return $data;
+		};
+
+		remove_all_actions( 'pinterest_for_woocommerce_token_saved' );
+		add_filter( $option_hook, $retain_info, 10, 2 );
+		$this->issue_state();
+		try {
+			$this->assertNotEmpty( $this->dispatch_until_redirect( $this->connection_request( null ) ) );
+		} finally {
+			remove_filter( $option_hook, $retain_info, 10 );
+		}
+
+		$this->assertSame( 'new-advertiser', Pinterest_For_Woocommerce::get_setting( 'tracking_advertiser', true ) );
+		$this->assertFalse( Pinterest_For_Woocommerce::get_setting( 'tracking_tag', true ) );
 	}
 
 	/**
@@ -381,20 +419,23 @@ class AuthTest extends WP_Test_REST_TestCase {
 	}
 
 	/**
+	 * @param string|null $tag_id The tag ID, or null to omit it from the callback.
 	 * @return WP_REST_Request Callback request with new OAuth credentials.
 	 */
-	private function connection_request(): WP_REST_Request {
+	private function connection_request( ?string $tag_id = 'new-tag' ): WP_REST_Request {
 		$request = $this->request( 'issued-state' );
 		$request->set_param( 'token_data', base64_encode( rawurlencode( wp_json_encode( array( 'access_token' => 'new-token' ) ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 		$info = array(
 			'advertiser_id' => 'new-advertiser',
-			'tag_id'        => 'new-tag',
 			'feature_flags' => array(
 				'catalog' => true,
 				'tags'    => true,
 				'CAPI'    => true,
 			),
 		);
+		if ( null !== $tag_id ) {
+			$info['tag_id'] = $tag_id;
+		}
 		$request->set_param( 'info', base64_encode( rawurlencode( wp_json_encode( $info ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encodes the payload the way the connect server sends it.
 		return $request;
 	}
