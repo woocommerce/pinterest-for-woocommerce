@@ -10,6 +10,7 @@ namespace Automattic\WooCommerce\Pinterest\Tracking;
 
 use Automattic\WooCommerce\Pinterest\API\APIV5;
 use Automattic\WooCommerce\Pinterest\Logger;
+use Automattic\WooCommerce\Pinterest\Tracking;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\Category;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\Checkout;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\None;
@@ -74,10 +75,27 @@ class Conversions extends Tracker {
 	 *
 	 * @throws Throwable In case of an API error, after logging it at error level.
 	 *
-	 * @return bool True after a dispatch, false when the advertiser or access token is missing.
+	 * @return bool True after dispatch or durable queue acceptance, false when credentials are missing.
 	 */
 	public function track_event( string $event_name, Data $data ) {
 		$data = $this->prepare_request_data( $event_name, $data );
+		/**
+		 * Opt in to background delivery of category and search conversions.
+		 *
+		 * Existing stores keep synchronous delivery unless explicitly enabled.
+		 * Consent and crawler checks still run in the tracking dispatcher.
+		 *
+		 * @since x.x.x
+		 * @param bool $enabled Whether browsing events should be queued.
+		 */
+		$queue_browsing = (bool) apply_filters( 'woocommerce_pinterest_queue_browsing_conversions', false );
+		if ( $queue_browsing && in_array( $event_name, array( Tracking::EVENT_VIEW_CATEGORY, Tracking::EVENT_SEARCH ), true ) ) {
+			$advertiser = Pinterest_For_WooCommerce()::get_setting( 'tracking_advertiser' );
+			if ( ! empty( $advertiser ) && ! empty( APIV5::get_token()['access_token'] ) && ConversionsQueue::enqueue( (string) $advertiser, $data ) ) {
+				Logger::log( 'Queued Pinterest browsing conversion for background delivery.', 'debug', 'conversions' );
+				return true;
+			}
+		}
 
 		try {
 			if ( ! $this->send_request( $event_name, $data ) ) {
