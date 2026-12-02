@@ -1,0 +1,4 @@
+Significance: minor
+Type: add
+
+Allow category and search Conversions API events to be delivered in bounded background batches.

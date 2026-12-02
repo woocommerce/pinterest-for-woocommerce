@@ -89,6 +89,20 @@ After a successful release, the workflow closes the released milestone and creat
 
 Follow the [deprecation policy](docs/deprecations.md) when replacing public functions or methods.
 
+### Optional background conversions
+
+Category and search Conversions API events can be queued instead of waiting for Pinterest during the page request:
+
+```php
+add_filter( 'woocommerce_pinterest_queue_browsing_conversions', '__return_true' );
+```
+
+This is opt-in; existing stores keep synchronous delivery. Browser tags, PageVisit beacons, AddToCart and Checkout delivery are unchanged. The existing dispatcher still applies marketing-consent and crawler checks before preparing an event.
+
+The queue stores encrypted visitor payloads in non-autoloaded site options. Scheduled actions contain no payloads or access tokens. A single worker sends up to 50 events per minute with the original event IDs, timestamps and destination account, using the current API credentials. Monitor the `pinterest_for_woocommerce_deliver_browsing_conversions` action and the `pinterest-for-woocommerce-conversions-queue` log source.
+
+The queue accepts at most 500 events of up to 32 KB each. Queue or scheduling failures fall back to synchronous delivery. Unconfirmed events retry with backoff; the active worker removes entries older than 24 hours and logs an error. A stopped cron runner delays both delivery and retention cleanup. Disconnecting or deactivating the integration cancels the worker and erases undelivered queued data. Removing the opt-in filter stops new queueing while existing accepted events continue to drain.
+
 ### AI code reviews
 
 [CodeRabbit](https://docs.coderabbit.ai/platforms/github-com) requires its GitHub App
