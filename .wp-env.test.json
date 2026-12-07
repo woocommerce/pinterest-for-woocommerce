@@ -16,7 +16,6 @@
 		"WP_DEBUG_DISPLAY": false,
 		"SCRIPT_DEBUG": false,
 		"WP_MEMORY_LIMIT": "512M",
-		"WP_MAX_MEMORY_LIMIT": "512M",
 		"WP_PHP_BINARY": "php",
 		"PINTEREST_E2E": true,
 		"DISABLE_WP_CRON": true
