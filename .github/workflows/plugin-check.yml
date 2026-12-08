@@ -29,13 +29,13 @@ jobs:
     - name: Install production Composer dependencies
       run: composer install --no-dev --prefer-dist --no-progress --no-interaction
 
-    # WP-CLI 3.0 no longer lifts PHP's memory limit, so the check ran out of
-    # memory at WordPress's 256M default. The action replaces .wp-env.json, but
-    # wp-env still merges this override, and WordPress raises memory_limit to
-    # WP_MEMORY_LIMIT when it loads.
-    - name: Raise the WordPress memory limit for the check
+    # Under WP-CLI 3 the check ran out of memory, and WooCommerce's setup
+    # wizard redirect stopped the plugin from activating. The action replaces
+    # .wp-env.json, but wp-env still merges this override, which loads the
+    # WP-CLI 3 compatibility mu-plugin.
+    - name: Load the WP-CLI 3 compatibility mu-plugin
       run: |
-        echo '{ "config": { "WP_MEMORY_LIMIT": "1G", "WP_MAX_MEMORY_LIMIT": "1G" } }' > .wp-env.override.json
+        echo '{ "mappings": { "./wp-content/mu-plugins/wp-cli-compat.php": "./tests/_support/wp-cli-compat.php" } }' > .wp-env.override.json
 
     - name: Run plugin check
       uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
@@ -103,3 +103,8 @@ jobs:
           WordPress.WP.AlternativeFunctions.parse_url_parse_url
           WordPress.WP.AlternativeFunctions.rename_rename
           trademarked_term
+
+    # The action's activation step can end without activating the plugin, and
+    # the check then passes without loading its code.
+    - name: Check that the plugin was active during Plugin Check
+      run: wp-env run cli wp plugin is-active pinterest-for-woocommerce
