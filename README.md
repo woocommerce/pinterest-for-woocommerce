@@ -17,7 +17,7 @@ This repository is not suitable for support. Please don't use our issue tracker 
 
 ### Requirements
 
-Pinterest for WooCommerce requires PHP 7.4 or newer, WordPress 7.0 or newer, and WooCommerce 11.1 or newer.
+Pinterest for WooCommerce requires PHP 7.4 or newer, WordPress 7.0 or newer, and WooCommerce 11.2 or newer.
 
 See [pinterest-for-woocommerce.php](https://github.com/woocommerce/pinterest-for-woocommerce/blob/trunk/pinterest-for-woocommerce.php) for current required versions.
 
@@ -188,7 +188,7 @@ Example:
 To test the minimum supported versions, use a fresh test directory and a dedicated database:
 
 ```bash
-WC_VERSION=11.1.0 ./bin/install-wp-tests.sh wordpress_tests root root localhost 7.0.0
+WC_VERSION=11.2.0 ./bin/install-wp-tests.sh wordpress_tests root root localhost 7.0.0
 ```
 
 `WC_VERSION` accepts a release tag; `latest` (the default) and the legacy `trunk` alias select the latest stable release. The script reuses an existing WooCommerce directory, so use a fresh `TMPDIR` and `WP_CORE_DIR` when switching versions.
@@ -212,7 +212,7 @@ npm run env:test:start                   # ~30–90s first run, faster afterward
 npm run env:test:unit                    # run the full PHPUnit suite (installs WP + WC on first run)
 npm run env:test:unit -- --filter ProductSyncTest --testsuite=unit
 WC_ORDER_DATASTORE=hpos npm run env:test:unit
-UNIT_WC_VERSION=11.1.0 UNIT_WP_VERSION=7.0.0 npm run env:test:unit:setup   # reinstall other versions
+UNIT_WC_VERSION=11.2.0 UNIT_WP_VERSION=7.0.0 npm run env:test:unit:setup   # reinstall other versions
 npm run env:test:stop                    # stop when finished
 ```
 
@@ -228,7 +228,7 @@ Create a separate database and install directory for each dependency combination
 pinterest_test_root="$(mktemp -d /tmp/pinterest-tests.XXXXXX)"
 export WP_CORE_DIR="$pinterest_test_root/wordpress"
 export WP_TESTS_DIR="$pinterest_test_root/wordpress-tests-lib"
-TMPDIR="$pinterest_test_root" WC_VERSION=11.1.0 ./bin/install-wp-tests.sh pinterest_regression_test root "$PINTEREST_TEST_DB_PASSWORD" 127.0.0.1 7.0.0
+TMPDIR="$pinterest_test_root" WC_VERSION=11.2.0 ./bin/install-wp-tests.sh pinterest_regression_test root "$PINTEREST_TEST_DB_PASSWORD" 127.0.0.1 7.0.0
 composer test-unit -- --filter SavedDataTest
 ```
 

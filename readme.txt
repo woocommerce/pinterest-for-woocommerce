@@ -4,7 +4,7 @@ Tags: pinterest, woocommerce, marketing, product catalog feed, pixel
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-WC requires at least: 11.1
+WC requires at least: 11.2
 WC tested up to: 11.4
 Stable tag: 1.6.4
 License: GNU General Public License v3.0
@@ -65,7 +65,7 @@ Pinterest is a visual discovery engine people use to find inspiration for their 
 = Minimum Requirements =
 
 * WordPress 7.0 or greater
-* WooCommerce 11.1 or greater
+* WooCommerce 11.2 or greater
 * PHP version 7.4 or greater
 * MySQL version 5.6 or greater
 
