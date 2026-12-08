@@ -127,7 +127,13 @@ class FeedStateTest extends WP_UnitTestCase {
 			$this->assertSame( 'https://example.test/feed.xml', $link->get_attribute( 'href' ) );
 			$this->assertSame( '_blank', $link->get_attribute( 'target' ) );
 			$this->assertSame( 'noopener', $link->get_attribute( 'rel' ) );
-			$this->assertSame( 'feed file', wp_strip_all_tags( $result['workflow'][1]['extra_info'] ) );
+			$this->assertTrue( $link->next_token() );
+			$this->assertSame( '#text', $link->get_token_type() );
+			$this->assertSame( 'feed file', $link->get_modifiable_text() );
+			$this->assertTrue( $link->next_token() );
+			$this->assertSame( 'A', $link->get_tag() );
+			$this->assertTrue( $link->is_tag_closer() );
+			$this->assertFalse( $link->next_token() );
 			$this->assertSame( 'Plain diagnostic', $result['workflow'][2]['extra_info'] );
 			$this->assertSame( $rows[3], $result['workflow'][3] );
 			$this->assertSame( '', $result['workflow'][4]['extra_info'] );
