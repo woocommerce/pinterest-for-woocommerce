@@ -1,4 +1,4 @@
 Significance: patch
 Type: dev
-Comment: Raise the WordPress memory limit for the Plugin Check CI job, which ran out of memory under WP-CLI 3.0; CI only, nothing ships to merchants.
+Comment: Raise the WordPress memory limit for the Plugin Check and E2E CI jobs and wp-env, which ran out of memory under WP-CLI 3.0, and read the E2E WooCommerce version from WC_VERSION; CI and tooling only, nothing ships to merchants.
 
