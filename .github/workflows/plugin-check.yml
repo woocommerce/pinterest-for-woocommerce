@@ -29,6 +29,14 @@ jobs:
     - name: Install production Composer dependencies
       run: composer install --no-dev --prefer-dist --no-progress --no-interaction
 
+    # WP-CLI 3.0 no longer lifts PHP's memory limit, so the check ran out of
+    # memory at WordPress's 256M default. The action replaces .wp-env.json, but
+    # wp-env still merges this override, and WordPress raises memory_limit to
+    # WP_MEMORY_LIMIT when it loads.
+    - name: Raise the WordPress memory limit for the check
+      run: |
+        echo '{ "config": { "WP_MEMORY_LIMIT": "1G", "WP_MAX_MEMORY_LIMIT": "1G" } }' > .wp-env.override.json
+
     - name: Run plugin check
       uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
       with:
@@ -63,6 +71,7 @@ jobs:
           .phplint.yml
           .stylelintignore
           .wp-env.json
+          .wp-env.override.json
           .wp-env.test.json
           eslint.config.cjs
           gulpfile.js
