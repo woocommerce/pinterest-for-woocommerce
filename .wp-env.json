@@ -7,7 +7,8 @@
 	],
 	"themes": [ "https://downloads.wordpress.org/theme/storefront.zip" ],
 	"mappings": {
-		"./wp-content/bin": "./tests/_support/docker/bin"
+		"./wp-content/bin": "./tests/_support/docker/bin",
+		"./wp-content/mu-plugins/wp-cli-compat.php": "./tests/_support/wp-cli-compat.php"
 	},
 	"config": {
 		"JETPACK_AUTOLOAD_DEV": true,
@@ -15,7 +16,6 @@
 		"WP_DEBUG_LOG": true,
 		"WP_DEBUG_DISPLAY": false,
 		"SCRIPT_DEBUG": false,
-		"WP_MEMORY_LIMIT": "512M",
 		"WP_PHP_BINARY": "php",
 		"ALTERNATE_WP_CRON": true
 	},
