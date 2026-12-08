@@ -27,8 +27,7 @@ fi
 
 if [ "${1:-}" = check ]; then
   WP_INSTALLED=$(npm run --silent wp-env:test -- run cli wp core version | tr -d '\r')
-  # WP-CLI 3.0 prints nothing for `wp plugin get woocommerce --field=version` in the tests site, so read the constant.
-  WC_INSTALLED=$(npm run --silent wp-env:test -- run cli wp eval 'echo WC_VERSION;' | tr -d '\r')
+  WC_INSTALLED=$(npm run --silent wp-env:test -- run cli wp plugin get woocommerce --field=version | tr -d '\r')
   PHP_INSTALLED=$(npm run --silent wp-env:test -- run cli php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;' | tr -d '\r')
   echo "Installed: WordPress $WP_INSTALLED, WooCommerce $WC_INSTALLED, PHP $PHP_INSTALLED"
   # An empty version means the read failed; `latest` and `nightly` would otherwise pass without a comparison.
