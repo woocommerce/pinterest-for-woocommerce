@@ -7,7 +7,8 @@
 		"./wp-content/plugins/woocommerce": "https://downloads.wordpress.org/plugin/woocommerce.zip",
 		"./wp-content/plugins/pinterest-for-woocommerce": ".",
 		"./wp-content/mu-plugins/pinterest-e2e.php": "./tests/browser/fixture.php",
-		"./wp-content/mu-plugins/e2e-log-marker.php": "./tests/browser/mu-plugins/e2e-log-marker.php"
+		"./wp-content/mu-plugins/e2e-log-marker.php": "./tests/browser/mu-plugins/e2e-log-marker.php",
+		"./wp-content/mu-plugins/wp-cli-compat.php": "./tests/_support/wp-cli-compat.php"
 	},
 	"config": {
 		"JETPACK_AUTOLOAD_DEV": true,

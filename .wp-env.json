@@ -7,7 +7,8 @@
 	],
 	"themes": [ "https://downloads.wordpress.org/theme/storefront.zip" ],
 	"mappings": {
-		"./wp-content/bin": "./tests/_support/docker/bin"
+		"./wp-content/bin": "./tests/_support/docker/bin",
+		"./wp-content/mu-plugins/wp-cli-compat.php": "./tests/_support/wp-cli-compat.php"
 	},
 	"config": {
 		"JETPACK_AUTOLOAD_DEV": true,

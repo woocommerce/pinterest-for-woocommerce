@@ -1,0 +1,4 @@
+Significance: patch
+Type: dev
+Comment: Load a WP-CLI 3 compatibility mu-plugin in wp-env and Plugin Check so CI no longer runs out of memory or skips plugin activation, fail Plugin Check when the plugin is inactive, and fail the E2E version check when an installed version comes back empty; CI and tooling only, nothing ships to merchants.
+
