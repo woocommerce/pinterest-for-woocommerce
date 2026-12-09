@@ -227,7 +227,7 @@
     "smol-toml": "1.9.0",
     "katex": "0.18.2",
     "@wp-playground/storage": {
-      "isomorphic-git": "1.38.6"
+      "isomorphic-git": "1.38.10"
     },
     "sockjs": {
       "websocket-driver": "^0.8.3"
