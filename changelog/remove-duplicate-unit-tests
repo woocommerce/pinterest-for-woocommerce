@@ -1,0 +1,5 @@
+Significance: patch
+Type: dev
+Comment: Test-only change; nothing ships to merchants.
+
+Remove duplicate unit tests and test MPN escaping through the feed item.
