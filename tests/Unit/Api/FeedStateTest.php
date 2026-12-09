@@ -11,7 +11,7 @@ use WP_UnitTestCase;
 /**
  * Feed diagnostics preserve text without interpreting status markup.
  *
- * @version 1.6.0
+ * @version x.x.x
  */
 class FeedStateTest extends WP_UnitTestCase {
 
@@ -103,9 +103,10 @@ class FeedStateTest extends WP_UnitTestCase {
 		if ( has_filter( $hook ) ) {
 			remove_all_filters( $hook );
 		}
+		// Attributes are in alphabetical order: since WordPress 7.2, wp_kses() writes them sorted.
 		$rows    = array(
 			array( 'extra_info' => '<strong>Summary</strong><br><em>Details</em> <code>NEW_STATE</code>' ),
-			array( 'extra_info' => '<a href="https://example.test/feed.xml" target="_blank" rel="noopener">feed file</a>' ),
+			array( 'extra_info' => '<a href="https://example.test/feed.xml" rel="noopener" target="_blank">feed file</a>' ),
 			array( 'extra_info' => '<neo-diagnostic>Plain diagnostic</neo-diagnostic>' ),
 			array( 'label' => 'No extra information' ),
 			array( 'extra_info' => array( '<em>Aggregate diagnostic</em>' ) ),
