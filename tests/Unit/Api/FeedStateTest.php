@@ -11,7 +11,7 @@ use WP_UnitTestCase;
 /**
  * Feed diagnostics preserve text without interpreting status markup.
  *
- * @version x.x.x
+ * @version 1.6.0
  */
 class FeedStateTest extends WP_UnitTestCase {
 
@@ -121,19 +121,7 @@ class FeedStateTest extends WP_UnitTestCase {
 		try {
 			$result = $controller->get_feed_state();
 			$this->assertSame( $rows[0], $result['workflow'][0] );
-			// WordPress 7.2's kses may reorder attributes, so check the link's attributes, not its exact markup.
-			$link = new \WP_HTML_Tag_Processor( $result['workflow'][1]['extra_info'] );
-			$this->assertTrue( $link->next_tag( 'a' ) );
-			$this->assertSame( 'https://example.test/feed.xml', $link->get_attribute( 'href' ) );
-			$this->assertSame( '_blank', $link->get_attribute( 'target' ) );
-			$this->assertSame( 'noopener', $link->get_attribute( 'rel' ) );
-			$this->assertTrue( $link->next_token() );
-			$this->assertSame( '#text', $link->get_token_type() );
-			$this->assertSame( 'feed file', $link->get_modifiable_text() );
-			$this->assertTrue( $link->next_token() );
-			$this->assertSame( 'A', $link->get_tag() );
-			$this->assertTrue( $link->is_tag_closer() );
-			$this->assertFalse( $link->next_token() );
+			$this->assertSame( $rows[1], $result['workflow'][1] );
 			$this->assertSame( 'Plain diagnostic', $result['workflow'][2]['extra_info'] );
 			$this->assertSame( $rows[3], $result['workflow'][3] );
 			$this->assertSame( '', $result['workflow'][4]['extra_info'] );
