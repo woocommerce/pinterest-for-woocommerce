@@ -18,7 +18,7 @@ use WP_UnitTestCase;
 /**
  * Tests plugin requirements and compatibility notices.
  *
- * @version 1.6.4
+ * @version x.x.x
  */
 class PluginRequirementsTest extends WP_UnitTestCase {
 
@@ -224,8 +224,8 @@ class PluginRequirementsTest extends WP_UnitTestCase {
 	public function woocommerce_version_provider() {
 		return array(
 			'missing'       => array( null, false ),
-			'below minimum' => array( '11.0.99', false ),
-			'minimum'       => array( '11.1.0', true ),
+			'below minimum' => array( '11.1.99', false ),
+			'minimum'       => array( '11.2.0', true ),
 		);
 	}
 }

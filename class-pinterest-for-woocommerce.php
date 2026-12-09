@@ -42,7 +42,7 @@ if ( ! class_exists( 'Pinterest_For_Woocommerce' ) ) :
 	 * Base Plugin class holding generic functionality
 	 *
 	 * @class   Pinterest_For_Woocommerce
-	 * @version 1.6.4
+	 * @version x.x.x
 	 */
 	final class Pinterest_For_Woocommerce {
 
@@ -84,7 +84,7 @@ if ( ! class_exists( 'Pinterest_For_Woocommerce' ) ) :
 		const PLUGIN_REQUIREMENTS = array(
 			'php_version'      => '7.4',
 			'wp_version'       => '7.0',
-			'wc_version'       => '11.1.0',
+			'wc_version'       => '11.2.0',
 			'action_scheduler' => '3.3.0',
 		);
 
