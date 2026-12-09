@@ -967,34 +967,16 @@ class Pinterest_Test_Feed extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * An unescaped ampersand in the SKU would make the whole feed invalid XML.
+	 *
 	 * @group feed
 	 */
-	public function testPropertyMpnXML() {
-		$mpn_method = $this->getProductsXmlFeedAttributeMethod( 'g:mpn' );
-		$product    = WC_Helper_Product::create_simple_product(
-			true,
-			array(
-				'sku' => 'DUMMY SKU',
-			)
-		);
-		$xml        = $mpn_method( $product );
-		$this->assertEquals( '<g:mpn>DUMMY SKU</g:mpn>', $xml );
-	}
+	public function test_mpn_escapes_xml_special_characters_when_sku_contains_them() {
+		$product = WC_Helper_Product::create_simple_product( true, array( 'sku' => 'invalid&sku' ) );
 
+		$xml = ProductsXmlFeed::get_xml_item( $product, 'US' );
 
-	/**
-	 * @group feed
-	 */
-	public function testEscapeSpecialCharsInSKUForMpnXML() {
-		$mpn_method = $this->getProductsXmlFeedAttributeMethod( 'g:mpn' );
-		$product    = WC_Helper_Product::create_simple_product(
-			true,
-			array(
-				'sku' => 'invalid&sku',
-			)
-		);
-		$xml        = $mpn_method( $product );
-		$this->assertEquals( '<g:mpn>invalid&amp;sku</g:mpn>', $xml );
+		$this->assertStringContainsString( '<g:mpn>invalid&amp;sku</g:mpn>', $xml );
 	}
 
 	/**
