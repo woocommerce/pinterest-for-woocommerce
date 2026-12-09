@@ -1,0 +1,4 @@
+Significance: patch
+Type: dev
+Comment: Write the feed state test's link fixture with its attributes in alphabetical order, the order wp_kses() writes them in since WordPress 7.2; test only, nothing ships to merchants.
+
