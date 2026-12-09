@@ -9,6 +9,7 @@ namespace Automattic\WooCommerce\Pinterest;
 
 use Automattic\WooCommerce\Grow\Tools\CompatChecker\v0_0_1\Checker;
 use Automattic\WooCommerce\Grow\Tools\CompatChecker\v0_0_1\Checks\WCCompatibility;
+use Automattic\WooCommerce\Grow\Tools\CompatChecker\v0_0_1\Checks\WPCompatibility;
 use Pinterest_For_Woocommerce;
 use PHPUnit\Util\PHP\AbstractPhpProcess;
 use WC_Admin_Notices;
@@ -80,6 +81,41 @@ class PluginRequirementsTest extends WP_UnitTestCase {
 		$output = ob_get_clean();
 		$this->assertStringNotContainsString( 'Stored Pinterest warning.', $output );
 		$this->assertStringContainsString( 'Other plugin warning.', $output );
+	}
+
+	/**
+	 * Other plugins' WooCommerce warnings and Pinterest's WordPress warnings remain.
+	 */
+	public function test_other_compatibility_notices_are_preserved() {
+		set_current_screen( 'plugins' );
+		$data             = Checker::instance()->get_plugin_data( PINTEREST_FOR_WOOCOMMERCE_PLUGIN_FILE, PINTEREST_FOR_WOOCOMMERCE_VERSION );
+		$data['File']     = WP_PLUGIN_DIR . '/compatibility-fixture/fixture.php';
+		$data['TestedWC'] = '1.0';
+		$check            = new WCCompatibility();
+		$this->assertTrue( $check->is_compatible( $data ) );
+		$check->wc_untested();
+		$this->assertTrue( WC_Admin_Notices::has_notice( 'compatibility-fixture/fixture.php-woocommerce-untested' ) );
+
+		$data['File']     = PINTEREST_FOR_WOOCOMMERCE_PLUGIN_FILE;
+		$data['TestedWP'] = '1.0';
+		$check            = new WPCompatibility();
+		$this->assertTrue( $check->is_compatible( $data ) );
+		$check->wp_not_tested();
+		$this->assertTrue( WC_Admin_Notices::has_notice( PINTEREST_FOR_WOOCOMMERCE_PLUGIN_BASENAME . '-wordpress-untested' ) );
+	}
+
+	/**
+	 * The checker must still reject WooCommerce below the required version.
+	 */
+	public function test_checker_still_rejects_incompatible_woocommerce() {
+		$data               = Checker::instance()->get_plugin_data( PINTEREST_FOR_WOOCOMMERCE_PLUGIN_FILE, PINTEREST_FOR_WOOCOMMERCE_VERSION );
+		$data['RequiresWC'] = '999.0';
+		$check              = new WCCompatibility();
+
+		$this->assertFalse( $check->is_compatible( $data ) );
+		$this->assertSame( 10, has_action( 'admin_notices', array( $check, 'wc_out_of_date' ) ) );
+		// phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment -- Exercise the dependency's filter.
+		$this->assertTrue( apply_filters( 'wc_grow_compat_check_show_admin_notice', true, PINTEREST_FOR_WOOCOMMERCE_PLUGIN_BASENAME . '-woocommerce-out-of-date' ) );
 	}
 
 	/**
