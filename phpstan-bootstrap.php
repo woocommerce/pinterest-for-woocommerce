@@ -26,3 +26,4 @@ define( 'PINTEREST_FOR_WOOCOMMERCE_PINTEREST_API_VERSION', 'pinterest_for_woocom
 
 // Defined in wp-config.php.
 define( 'AUTH_KEY', 'placeholder' );
+define( 'DB_NAME', 'placeholder' );
