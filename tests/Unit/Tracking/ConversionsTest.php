@@ -703,9 +703,30 @@ class ConversionsTest extends WP_UnitTestCase {
 					'value'       => '29.97',
 					'content_ids' => array( 1, 2, 3 ),
 					'contents'    => array(
-						array( 'id' => 1, 'item_price' => '9.99', 'quantity' => 1 ),
-						array( 'id' => 2, 'item_price' => '9.99', 'quantity' => 1 ),
-						array( 'id' => 3, 'item_price' => '9.99', 'quantity' => 1 ),
+						array(
+							'id'            => 1,
+							'item_price'    => '9.99',
+							'quantity'      => 1,
+							'item_name'     => 'Name 1',
+							'item_category' => 'Furniture',
+							'item_brand'    => 'Brand',
+						),
+						array(
+							'id'            => 2,
+							'item_price'    => '9.99',
+							'quantity'      => 1,
+							'item_name'     => 'Name 2',
+							'item_category' => 'Furniture',
+							'item_brand'    => 'Brand',
+						),
+						array(
+							'id'            => 3,
+							'item_price'    => '9.99',
+							'quantity'      => 1,
+							'item_name'     => 'Name 3',
+							'item_category' => 'Accessories',
+							'item_brand'    => 'Brand',
+						),
 					),
 					'num_items'   => 3,
 				),
@@ -738,13 +759,23 @@ class ConversionsTest extends WP_UnitTestCase {
 					'client_user_agent' => 'Some user agent string.',
 				),
 				'custom_data'      => array(
-					'currency'    => 'USD',
-					'value'       => '19.98',
-					'content_ids' => array( 1 ),
-					'contents'    => array(
-						array( 'id' => 1, 'item_price' => '9.99', 'quantity' => 2 ),
+					'currency'         => 'USD',
+					'value'            => '19.98',
+					'content_ids'      => array( 1 ),
+					'content_name'     => 'Name 1',
+					'content_category' => 'Furniture',
+					'content_brand'    => 'Brand',
+					'contents'         => array(
+						array(
+							'id'            => 1,
+							'item_price'    => '9.99',
+							'quantity'      => 2,
+							'item_name'     => 'Name 1',
+							'item_category' => 'Furniture',
+							'item_brand'    => 'Brand',
+						),
 					),
-					'num_items'   => 2,
+					'num_items'        => 2,
 				),
 				'language'         => 'en',
 			),
@@ -803,18 +834,66 @@ class ConversionsTest extends WP_UnitTestCase {
 					'client_user_agent' => 'Some user agent string.',
 				),
 				'custom_data'      => array(
-					'currency'    => 'USD',
-					'value'       => '9.99',
-					'content_ids' => array( 1 ),
-					'contents'    => array(
-						array( 'id' => 1, 'item_price' => '9.99', 'quantity' => 1 ),
+					'currency'         => 'USD',
+					'value'            => '9.99',
+					'content_ids'      => array( 1 ),
+					'content_name'     => 'Name 1',
+					'content_category' => 'Furniture',
+					'content_brand'    => 'Brand',
+					'contents'         => array(
+						array(
+							'id'            => 1,
+							'item_price'    => '9.99',
+							'quantity'      => 1,
+							'item_name'     => 'Name 1',
+							'item_category' => 'Furniture',
+							'item_brand'    => 'Brand',
+						),
 					),
-					'num_items'   => 1,
+					'num_items'        => 1,
 				),
 				'language'         => 'en',
 			),
 			$data
 		);
+	}
+
+	/**
+	 * A product with no category or brand leaves those fields out instead of sending empty strings.
+	 */
+	public function test_product_events_omit_empty_category_and_brand() {
+		$conversions = new Conversions( new User( 'Some IP address.', 'Some user agent string.' ) );
+		$product     = new Tracking\Data\Product( 'event-id-132', 1, 'Name 1', '', '', '9.99', 'USD', 1 );
+		$checkout    = new Tracking\Data\Checkout( 'event-id-123', '10', '9.99', 1, 'USD', array( $product ) );
+
+		foreach ( array( Tracking::EVENT_PAGE_VISIT, Tracking::EVENT_ADD_TO_CART ) as $event_name ) {
+			$custom_data = $conversions->prepare_request_data( $event_name, $product )['custom_data'];
+
+			$this->assertSame( 'Name 1', $custom_data['content_name'] );
+			$this->assertArrayNotHasKey( 'content_category', $custom_data );
+			$this->assertArrayNotHasKey( 'content_brand', $custom_data );
+			$this->assertSame(
+				array(
+					'id'         => '1',
+					'item_price' => '9.99',
+					'quantity'   => 1,
+					'item_name'  => 'Name 1',
+				),
+				$custom_data['contents'][0]
+			);
+		}
+
+		$custom_data = $conversions->prepare_request_data( Tracking::EVENT_CHECKOUT, $checkout )['custom_data'];
+		$this->assertSame(
+			array(
+				'id'         => '1',
+				'item_price' => '9.99',
+				'quantity'   => 1,
+				'item_name'  => 'Name 1',
+			),
+			$custom_data['contents'][0]
+		);
+		$this->assertArrayNotHasKey( 'content_name', $custom_data );
 	}
 
 	public function test_get_search_data() {
