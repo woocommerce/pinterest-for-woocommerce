@@ -122,9 +122,9 @@ class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 	 */
 	public function testVirtualProductHasNoShipping() {
 		$zone = ShippingHelpers::createZoneWithLocations(
-			[
-				['US', 'country']
-			]
+			array(
+				array( 'US', 'country' ),
+			)
 		);
 		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
 
@@ -144,9 +144,9 @@ class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 	 */
 	public function testVirtualVariationHasNoShipping() {
 		$zone = ShippingHelpers::createZoneWithLocations(
-			[
-				['US', 'country']
-			]
+			array(
+				array( 'US', 'country' ),
+			)
 		);
 		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
 
@@ -162,11 +162,11 @@ class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 		$this->assertEquals( '', $xml );
 
 		$xml      = $this->ProductsXmlFeed__get_property_g_shipping( wc_get_product( $children[1] ) );
-		$expected = "<g:shipping>
+		$expected = '<g:shipping>
 				<g:country>US</g:country>
 				<g:service>Flat rate</g:service>
 				<g:price>15.00 USD</g:price>
-			</g:shipping>";
+			</g:shipping>';
 
 		$this->assertEquals( $expected, $xml );
 	}
