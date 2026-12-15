@@ -115,6 +115,63 @@ class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * A virtual product does not ship, so the feed has no shipping for it.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testVirtualProductHasNoShipping() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			[
+				['US', 'country']
+			]
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		$product = end( $this->products );
+		$product->set_virtual( true );
+		$product->save();
+
+		$xml = $this->ProductsXmlFeed__get_property_g_shipping( $product );
+		$this->assertEquals( '', $xml );
+	}
+
+	/**
+	 * A virtual variation has no shipping, while a sibling variation that ships keeps it.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testVirtualVariationHasNoShipping() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			[
+				['US', 'country']
+			]
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		$variable_product = WC_Helper_Product::create_variation_product( new WC_Product_Variable() );
+		$this->products[] = $variable_product;
+		$children         = $variable_product->get_children();
+
+		$virtual_variation = wc_get_product( $children[0] );
+		$virtual_variation->set_virtual( true );
+		$virtual_variation->save();
+
+		$xml = $this->ProductsXmlFeed__get_property_g_shipping( $virtual_variation );
+		$this->assertEquals( '', $xml );
+
+		$xml      = $this->ProductsXmlFeed__get_property_g_shipping( wc_get_product( $children[1] ) );
+		$expected = "<g:shipping>
+				<g:country>US</g:country>
+				<g:service>Flat rate</g:service>
+				<g:price>15.00 USD</g:price>
+			</g:shipping>";
+
+		$this->assertEquals( $expected, $xml );
+	}
+
+	/**
 	 * Single shipping zone that has multiple countries and free shipping method.
 	 *
 	 * @group feed

@@ -53,6 +53,11 @@ class Shipping {
 	public function prepare_shipping_info( $product ) {
 		$info = array();
 
+		// Like the cart, leave products that do not ship (e.g. virtual products and variations) out of shipping.
+		if ( ! $product->needs_shipping() ) {
+			return $info;
+		}
+
 		/**
 		 * Just to be sure that we are not obstructing the feed generation with shipping column calculation errors.
 		 * Catch everything and log. This is a safety measure for unpredicted behavior.
