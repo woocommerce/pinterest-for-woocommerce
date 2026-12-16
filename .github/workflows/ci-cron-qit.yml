@@ -52,6 +52,7 @@ jobs:
               with:
                   status: success
                   message: "Scheduled workflow <{{workflowUrl}}|{{workflow}}> with run ID <{{workflowRunUrl}}|{{runId}}> passed."
+                  channel: 'C0BK5BEEG3E'
 
     handle-cancelled:
         if: ${{ cancelled() }}
@@ -66,6 +67,7 @@ jobs:
               with:
                   status: cancelled
                   message: "Scheduled workflow <{{workflowUrl}}|{{workflow}}> with run ID <{{workflowRunUrl}}|{{runId}}> cancelled."
+                  channel: 'C0BK5BEEG3E'
 
     handle-error:
       if: ${{ failure() }}
@@ -80,3 +82,4 @@ jobs:
             with:
                 status: failure
                 message: "Scheduled workflow <{{workflowUrl}}|{{workflow}}> with run ID <{{workflowRunUrl}}|{{runId}}> failed. You can find the results in the artifacts section."
+                channel: 'C0BK5BEEG3E'
