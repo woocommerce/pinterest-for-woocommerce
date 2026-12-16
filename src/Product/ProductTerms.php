@@ -77,7 +77,11 @@ class ProductTerms {
 			return self::decode( static::get_brand( $product ) );
 		} catch ( Throwable $e ) {
 			Logger::log(
-				sprintf( 'Product [%1$d] brand left out of the tracking event. Error: %2$s', $product->get_id(), $e->getMessage() ),
+				sprintf(
+					'Product [%1$d] brand omitted from tracking after %2$s.',
+					$product->get_id(),
+					get_class( $e )
+				),
 				'error'
 			);
 			return '';

@@ -562,6 +562,39 @@ class PageVisitTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A stored password on a product or its parent keeps both PageVisit payloads generic.
+	 */
+	public function test_protected_product_page_visit_omits_product_details() {
+		$product   = WC_Helper_Product::create_simple_product();
+		$parent    = WC_Helper_Product::create_variation_product();
+		$variation = wc_get_product( $parent->get_children()[0] );
+		$tag       = new Tag();
+		$capi      = new Conversions( new Data\User( '127.0.0.1', 'test' ) );
+
+		foreach ( array( $product, $parent ) as $protected ) {
+			wp_update_post(
+				array(
+					'ID'            => $protected->get_id(),
+					'post_password' => $protected === $parent ? '0' : 'local-product-password',
+				)
+			);
+		}
+
+		foreach ( array( $product, $parent, $variation ) as $visited ) {
+			$this->assertSame( 'publish', $visited->get_status() );
+			$data = PageVisit::get_product_event_data( 'page_event', $visited );
+			$this->assertSame(
+				array( 'event_id' => 'page_event' ),
+				$tag->prepare_request_data( Tracking::EVENT_PAGE_VISIT, $data )
+			);
+			$this->assertArrayNotHasKey(
+				'custom_data',
+				$capi->prepare_request_data( Tracking::EVENT_PAGE_VISIT, $data )
+			);
+		}
+	}
+
+	/**
 	 * An authorized user previewing an unpublished product, or a variation of
 	 * one, renders a generic PageVisit, while a published product keeps its details.
 	 */

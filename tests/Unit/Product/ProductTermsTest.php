@@ -2,6 +2,7 @@
 
 namespace Automattic\WooCommerce\Pinterest\Tests\Unit\Product;
 
+use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Product\ProductTerms;
 use WC_Helper_Product;
 use WC_Unit_Test_Case;
@@ -136,7 +137,25 @@ class ProductTermsTest extends WC_Unit_Test_Case {
 			}
 		);
 
-		$this->assertSame( '', ProductTerms::get_brand_text( $product ) );
+		$logger = $this->createMock( \WC_Logger_Interface::class );
+		$logger->expects( $this->once() )
+			->method( 'log' )
+			->with(
+				'error',
+				$this->logicalAnd(
+					$this->stringContains( 'RuntimeException' ),
+					$this->logicalNot( $this->stringContains( 'Feed-only dependency unavailable.' ) )
+				),
+				$this->isType( 'array' )
+			);
+
+		$previous_logger = Logger::$logger;
+		Logger::$logger  = $logger;
+		try {
+			$this->assertSame( '', ProductTerms::get_brand_text( $product ) );
+		} finally {
+			Logger::$logger = $previous_logger;
+		}
 	}
 
 	/**
