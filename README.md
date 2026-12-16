@@ -54,6 +54,8 @@ Now you can build the plugin using one of these commands:
 -   `npm build`: Build a production version.
 -   `npm run build:zip`: Build the production plugin and package it as `deploy/pinterest-for-woocommerce.zip`. The Production package workflow runs this command on pull requests to `trunk` and retains the ZIP as an artifact.
 
+Cron CI, Cron QIT, and the QIT Test Runner post Slack notifications in [#strategic-partnerships-support-monitoring](https://a8c.slack.com/archives/C0BK5BEEG3E).
+
 ### Branches
 
 -   `trunk` branch is the most up-to-date code.
@@ -81,7 +83,7 @@ While the release PR is open, `trunk` is under code freeze: the required `Check 
 
 A smoke test workflow runs on the release branch ([ci-release-smoke-test.yml](https://github.com/woocommerce/pinterest-for-woocommerce/blob/trunk/.github/workflows/ci-release-smoke-test.yml)), and the release PR goes through the regular PR CI and review like any other PR.
 
-Merging the release PR into `trunk` triggers the release workflow ([ci-release.yml](https://github.com/woocommerce/pinterest-for-woocommerce/blob/trunk/.github/workflows/ci-release.yml)), which builds the zip, creates the GitHub release and tag, and deploys that zip to WordPress.org under the slug set by `config.wp_org_slug` in `package.json`. Progress is posted in the `#team-somewherewarm-releases` Slack channel.
+Merging the release PR into `trunk` triggers the release workflow ([ci-release.yml](https://github.com/woocommerce/pinterest-for-woocommerce/blob/trunk/.github/workflows/ci-release.yml)), which builds the zip, creates the GitHub release and tag, and deploys that zip to WordPress.org under the slug set by `config.wp_org_slug` in `package.json`. Follow the workflow run in GitHub Actions for release progress.
 
 After a successful release, the workflow closes the released milestone and creates one for the next patch version (rename it if the next release will be a minor/major). What's left for you: post-release tasks like documentation and stakeholder notifications.
 
