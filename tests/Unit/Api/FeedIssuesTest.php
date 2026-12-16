@@ -319,7 +319,27 @@ class FeedIssuesTest extends WP_Test_REST_TestCase {
 			3
 		);
 
-		$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/pinterest/v1/feed_state' ) );
+		// The REST server can retain its routes after WordPress restores the test's hooks.
+		$server     = rest_get_server();
+		$route      = '/pinterest/v1/feed_state';
+		$controller = $server->get_routes()[ $route ][0]['callback'][0];
+		$hook       = 'pinterest_for_woocommerce_feed_state';
+		$added      = array();
+		foreach ( array( 'add_feed_status', 'add_recent_feed_processing_status' ) as $method ) {
+			$callback = array( $controller, $method );
+			if ( false === has_filter( $hook, $callback ) ) {
+				add_filter( $hook, $callback );
+				$added[] = $callback;
+			}
+		}
+
+		try {
+			$response = $server->dispatch( new WP_REST_Request( 'GET', $route ) );
+		} finally {
+			foreach ( $added as $callback ) {
+				remove_filter( $hook, $callback );
+			}
+		}
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array( 1, 25 ), $page_sizes );
