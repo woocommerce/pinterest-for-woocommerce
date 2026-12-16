@@ -359,7 +359,13 @@ class FeedIssuesTest extends WP_Test_REST_TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array( 'full' ), $requested );
-		$this->assertSame( array( 'lines' => array(), 'total_rows' => 0 ), $response->get_data() );
+		$this->assertSame(
+			array(
+				'lines'      => array(),
+				'total_rows' => 0,
+			),
+			$response->get_data()
+		);
 	}
 
 	/**
