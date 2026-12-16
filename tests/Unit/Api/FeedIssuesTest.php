@@ -297,6 +297,72 @@ class FeedIssuesTest extends WP_Test_REST_TestCase {
 	}
 
 	/**
+	 * The setup and overview requests can both succeed without a response body.
+	 *
+	 * @return void
+	 */
+	public function test_feed_state_endpoint_with_empty_processing_responses() {
+		$feed_id    = $this->set_up_connected_feed();
+		$page_sizes = array();
+		add_filter(
+			'pre_http_request',
+			function ( $response, $args, $url ) use ( $feed_id, &$page_sizes ) {
+				if ( ! str_contains( $url, "catalogs/feeds/{$feed_id}/processing_results" ) ) {
+					return $response;
+				}
+
+				parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+				$page_sizes[] = (int) $query['page_size'];
+				return array_merge( $this->json_response( array() ), array( 'body' => '' ) );
+			},
+			10,
+			3
+		);
+
+		$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/pinterest/v1/feed_state' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 1, 25 ), $page_sizes );
+		$this->assertSame( 0, $response->get_data()['overview']['total'] );
+	}
+
+	/**
+	 * An empty issue response for a previous full update produces an empty table.
+	 *
+	 * @return void
+	 */
+	public function test_feed_issues_endpoint_with_empty_item_response() {
+		$feed_id   = $this->set_up_connected_feed();
+		$requested = array();
+		$this->mock_processing_results(
+			$feed_id,
+			array(
+				$this->processing_result( 'early', 'COMPLETED_EARLY' ),
+				$this->processing_result( 'full', 'COMPLETED' ),
+			),
+			array(),
+			$requested
+		);
+		add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) {
+				if ( str_contains( $url, 'catalogs/processing_results/full/item_issues' ) ) {
+					$response['body'] = '';
+				}
+				return $response;
+			},
+			11,
+			3
+		);
+
+		$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/pinterest/v1/feed_issues' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'full' ), $requested );
+		$this->assertSame( array( 'lines' => array(), 'total_rows' => 0 ), $response->get_data() );
+	}
+
+	/**
 	 * Logs in an administrator and stores a connected account with a registered feed.
 	 *
 	 * @return string The registered feed ID.

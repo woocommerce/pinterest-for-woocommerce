@@ -701,13 +701,7 @@ class APIV5 extends Base {
 	 * @since 1.4.0
 	 */
 	public static function get_feed_processing_results( $feed_id, $ad_account_id ): array {
-		return self::make_request(
-			"catalogs/feeds/{$feed_id}/processing_results?ad_account_id={$ad_account_id}&page_size=1",
-			'GET',
-			array(),
-			'',
-			MINUTE_IN_SECONDS
-		);
+		return self::get_feed_processing_results_history( $feed_id, $ad_account_id, 1 );
 	}
 
 	/**
@@ -771,10 +765,12 @@ class APIV5 extends Base {
 	 * @since 1.4.0
 	 */
 	public static function get_feed_processing_result_items_issues( string $feed_processing_result_id, $limit = 25 ): array {
-		return self::make_request(
+		$response = self::make_request(
 			"catalogs/processing_results/{$feed_processing_result_id}/item_issues?page_size={$limit}",
 			'GET'
 		);
+
+		return is_array( $response ) ? $response : array();
 	}
 
 	/**
