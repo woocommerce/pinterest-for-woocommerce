@@ -1447,12 +1447,6 @@ parameters:
 			path: src/ProductsXmlFeed.php
 
 		-
-			message: '#^Call to function is_wp_error\(\) with non\-empty\-array will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: src/ProductsXmlFeed.php
-
-		-
 			message: '#^Instanceof between WC_Product and WC_Product will always evaluate to true\.$#'
 			identifier: instanceof.alwaysTrue
 			count: 1

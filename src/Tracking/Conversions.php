@@ -195,16 +195,7 @@ class Conversions extends Tracker {
 					},
 					$data->get_items()
 				),
-				'contents'    => array_map(
-					function ( Product $product ) {
-						return array(
-							'id'         => (string) $product->get_id(),
-							'item_price' => (string) $product->get_price(),
-							'quantity'   => (int) $product->get_quantity(),
-						);
-					},
-					$data->get_items()
-				),
+				'contents'    => array_map( array( $this, 'get_content' ), $data->get_items() ),
 				'num_items'   => (int) $data->get_quantity(),
 			),
 		);
@@ -344,19 +335,7 @@ class Conversions extends Tracker {
 	private function get_add_to_cart_data( Product $data ) {
 		return array(
 			'event_id'    => $data->get_event_id(),
-			'custom_data' => array(
-				'currency'    => $data->get_currency(),
-				'value'       => (string) ( $data->get_price() * $data->get_quantity() ),
-				'content_ids' => array( (string) $data->get_id() ),
-				'contents'    => array(
-					array(
-						'id'         => (string) $data->get_id(),
-						'item_price' => (string) $data->get_price(),
-						'quantity'   => (int) $data->get_quantity(),
-					),
-				),
-				'num_items'   => (int) $data->get_quantity(),
-			),
+			'custom_data' => $this->get_product_custom_data( $data ),
 		);
 	}
 
@@ -395,20 +374,70 @@ class Conversions extends Tracker {
 
 		return array(
 			'event_id'    => $data->get_event_id(),
-			'custom_data' => array(
-				'currency'    => $data->get_currency(),
-				'value'       => (string) ( $data->get_price() * $data->get_quantity() ),
-				'content_ids' => array( (string) $data->get_id() ),
-				'contents'    => array(
-					array(
-						'id'         => (string) $data->get_id(),
-						'item_price' => (string) $data->get_price(),
-						'quantity'   => (int) $data->get_quantity(),
-					),
-				),
-				'num_items'   => (int) $data->get_quantity(),
-			),
+			'custom_data' => $this->get_product_custom_data( $data ),
 		);
+	}
+
+	/**
+	 * Prepares the custom data of an event about one product.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param Product $data Product data.
+	 *
+	 * @return array<string, mixed> Custom data, with the content name, category and brand of the product.
+	 */
+	private function get_product_custom_data( Product $data ) {
+		$custom_data = array(
+			'currency'     => $data->get_currency(),
+			'value'        => (string) ( $data->get_price() * $data->get_quantity() ),
+			'content_ids'  => array( (string) $data->get_id() ),
+			'content_name' => (string) $data->get_name(),
+		);
+
+		if ( '' !== (string) $data->get_category() ) {
+			$custom_data['content_category'] = (string) $data->get_category();
+		}
+
+		if ( '' !== (string) $data->get_brand() ) {
+			$custom_data['content_brand'] = (string) $data->get_brand();
+		}
+
+		$custom_data['contents']  = array( $this->get_content( $data ) );
+		$custom_data['num_items'] = (int) $data->get_quantity();
+
+		return $custom_data;
+	}
+
+	/**
+	 * Prepares a product for the contents custom data.
+	 *
+	 * The category and brand are left out when the product has none.
+	 *
+	 * @link https://developers.pinterest.com/docs/api/v5/events-create/
+	 * @since x.x.x
+	 *
+	 * @param Product $product Product data.
+	 *
+	 * @return array<string, mixed> Content item data.
+	 */
+	private function get_content( Product $product ) {
+		$content = array(
+			'id'         => (string) $product->get_id(),
+			'item_price' => (string) $product->get_price(),
+			'quantity'   => (int) $product->get_quantity(),
+			'item_name'  => (string) $product->get_name(),
+		);
+
+		if ( '' !== (string) $product->get_category() ) {
+			$content['item_category'] = (string) $product->get_category();
+		}
+
+		if ( '' !== (string) $product->get_brand() ) {
+			$content['item_brand'] = (string) $product->get_brand();
+		}
+
+		return $content;
 	}
 
 	/**
