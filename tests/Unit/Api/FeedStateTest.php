@@ -153,4 +153,177 @@ class FeedStateTest extends WP_UnitTestCase {
 			'unknown label' => array( '<em>unrecognized</em> & pending', '&lt;em&gt;unrecognized&lt;/em&gt; &amp; pending' ),
 		);
 	}
+
+	/**
+	 * When Pinterest skipped its newest update because the feed had not changed, the overview counts
+	 * come from the last completed update, not a failed one in between.
+	 */
+	public function test_recent_feed_processing_status_uses_last_processed_result_after_early_completion() {
+		$this->mock_processing_results(
+			array(
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00', 240, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-23T02:00:00', 240, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+				$this->processing_result( 'FAILED', '2026-11-22T14:00:00', 0, 0, array( 'FETCH_ERROR' => 1 ), array() ),
+				$this->processing_result( 'COMPLETED', '2026-11-22T02:00:00', 236, 231, array( 'IMAGE_LINK_MISSING' => 5 ), array( 'OPTIONAL_CONDITION_MISSING' => 7 ) ),
+			)
+		);
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 236,
+				'not_synced' => 5,
+				'warnings'   => 7,
+				'errors'     => 5,
+			),
+			$result['overview']
+		);
+		// The workflow row still reports the newest update.
+		$this->assertSame( 'success', $result['workflow'][0]['status'] );
+		$this->assertStringContainsString( 'containing 240 products', $result['workflow'][0]['extra_info'] );
+	}
+
+	/**
+	 * Without a full update among the recent results, the overview counts come from the newest result.
+	 */
+	public function test_recent_feed_processing_status_without_full_update_uses_newest_result() {
+		$this->mock_processing_results(
+			array(
+				$this->processing_result( 'COMPLETED_EARLY', '2026-11-24T02:00:00Z', 236, 231, array(), array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+			)
+		);
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 236,
+				'not_synced' => 5,
+				'warnings'   => 1,
+				'errors'     => 0,
+			),
+			$result['overview']
+		);
+	}
+
+	/**
+	 * A newest result that processed the feed items gives the overview counts, as before.
+	 */
+	public function test_recent_feed_processing_status_without_early_completion_uses_newest_result() {
+		$this->mock_processing_results(
+			array(
+				$this->processing_result( 'COMPLETED', '2026-11-24T02:00:00', 10, 9, array( 'IMAGE_LINK_MISSING' => 1 ), array() ),
+				$this->processing_result( 'COMPLETED', '2026-11-23T02:00:00', 8, 8, array(), array() ),
+			)
+		);
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 10,
+				'not_synced' => 1,
+				'warnings'   => 0,
+				'errors'     => 1,
+			),
+			$result['overview']
+		);
+	}
+
+	/**
+	 * Without any processing result, the overview is empty and the workflow reports an error.
+	 */
+	public function test_recent_feed_processing_status_without_processing_results() {
+		$this->mock_processing_results( array() );
+
+		$result = $this->get_feed_state_controller()->add_recent_feed_processing_status( array() );
+
+		$this->assertSame(
+			array(
+				'total'      => 0,
+				'not_synced' => 0,
+				'warnings'   => 0,
+				'errors'     => 0,
+			),
+			$result['overview']
+		);
+		$this->assertSame( 'error', $result['workflow'][0]['status'] );
+	}
+
+	/**
+	 * Creates the feed state controller without registering its routes and hooks.
+	 *
+	 * @return FeedState
+	 */
+	private function get_feed_state_controller(): FeedState {
+		return ( new ReflectionClass( FeedState::class ) )->newInstanceWithoutConstructor();
+	}
+
+	/**
+	 * Registers a feed and mocks its processing results.
+	 *
+	 * @param array $processing_results Processing results, newest first.
+	 * @return void
+	 */
+	private function mock_processing_results( array $processing_results ): void {
+		$feed_id = uniqid();
+		Pinterest_For_Woocommerce::save_setting( 'tracking_advertiser', 'ai-123456789' );
+		Pinterest_For_Woocommerce::save_data( 'feed_registered', $feed_id );
+
+		add_filter(
+			'pre_http_request',
+			function ( $response, $args, $url ) use ( $feed_id, $processing_results ) {
+				if ( ! str_contains( $url, "catalogs/feeds/{$feed_id}/processing_results" ) ) {
+					return $response;
+				}
+				// Return no more results than the request asks for.
+				parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+				$page_size = (int) ( $query['page_size'] ?? 25 );
+				return array(
+					'headers'  => array( 'content-type' => 'application/json' ),
+					'body'     => wp_json_encode( array( 'items' => array_slice( $processing_results, 0, $page_size ) ) ),
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'cookies'  => array(),
+					'filename' => '',
+				);
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * Builds a processing result.
+	 *
+	 * @param string $status     Processing status.
+	 * @param string $created_at Creation time.
+	 * @param int    $original   Number of products in the feed.
+	 * @param int    $ingested   Number of products ingested.
+	 * @param array  $errors     Validation error counts by code.
+	 * @param array  $warnings   Validation warning counts by code.
+	 * @return array
+	 */
+	private function processing_result( string $status, string $created_at, int $original, int $ingested, array $errors, array $warnings ): array {
+		return array(
+			'id'                 => uniqid(),
+			'status'             => $status,
+			'created_at'         => $created_at,
+			'product_counts'     => array(
+				'original' => $original,
+				'ingested' => $ingested,
+			),
+			'ingestion_details'  => array(
+				'errors'   => array(),
+				'warnings' => array(),
+			),
+			'validation_details' => array(
+				'errors'   => $errors,
+				'warnings' => $warnings,
+			),
+		);
+	}
 }

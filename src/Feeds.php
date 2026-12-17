@@ -24,7 +24,7 @@ use Throwable;
  * Class handling fetch methods for feed profiles.
  *
  * @class   Feeds
- * @version 1.6.0
+ * @version x.x.x
  */
 class Feeds {
 
@@ -59,6 +59,16 @@ class Feeds {
 	 * Feed COMPLETED_EARLY status which mirrors the Pinterest API feed processing result status.
 	 */
 	const FEED_PROCESSING_STATUS_COMPLETED_EARLY = 'COMPLETED_EARLY';
+
+	/**
+	 * Number of recent processing results to look through for the last one Pinterest processed.
+	 *
+	 * Pinterest ingests a feed about once a day, so this covers a few weeks of updates
+	 * skipped because the feed did not change.
+	 *
+	 * @since x.x.x
+	 */
+	const PROCESSING_RESULTS_HISTORY_SIZE = 25;
 
 	/**
 	 * Feed DISAPPROVED status which mirrors the Pinterest API feed processing result status.
@@ -546,6 +556,97 @@ class Feeds {
 		}
 
 		return $feed_report['items'][0] ?? array();
+	}
+
+	/**
+	 * Get the recent processing results of the feed, newest first.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $feed_id Pinterest feed ID.
+	 *
+	 * @return array<int, array<string, mixed>> Up to PROCESSING_RESULTS_HISTORY_SIZE processing results,
+	 *                                          or an empty array if the request fails.
+	 */
+	public static function get_feed_processing_results_history( $feed_id ): array {
+		try {
+			$ad_account_id = Pinterest_For_WooCommerce()::get_setting( 'tracking_advertiser' );
+			$feed_report   = APIV5::get_feed_processing_results_history(
+				$feed_id,
+				$ad_account_id,
+				self::PROCESSING_RESULTS_HISTORY_SIZE
+			);
+		} catch ( PinterestApiException $e ) {
+			return array();
+		}
+
+		$items = $feed_report['items'] ?? array();
+		if ( ! is_array( $items ) ) {
+			return array();
+		}
+
+		return array_values( array_filter( $items, 'is_array' ) );
+	}
+
+	/**
+	 * Get the processing result that describes the current feed items.
+	 *
+	 * When the feed file has not changed since its last successful update, Pinterest skips the update:
+	 * it ends the ingestion early (COMPLETED_EARLY, or a FETCH_SAME_SIGNATURE warning) without validating
+	 * any item, so that result has no item issues. The feed is then the one of the last successful update.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<mixed> $processing_results Processing results, newest first. Entries that are not arrays are ignored.
+	 *
+	 * @return array<string, mixed> The newest result when Pinterest did not skip it, else the newest COMPLETED result
+	 *                              Pinterest did not skip, else the newest result. An empty array without results.
+	 */
+	public static function get_last_processed_result( array $processing_results ): array {
+		$processing_results = array_values( array_filter( $processing_results, 'is_array' ) );
+		if ( empty( $processing_results ) ) {
+			return array();
+		}
+
+		if ( ! self::is_unchanged_feed_result( $processing_results[0] ) ) {
+			return $processing_results[0];
+		}
+
+		foreach ( $processing_results as $processing_result ) {
+			if (
+				self::FEED_PROCESSING_STATUS_COMPLETED === ( $processing_result['status'] ?? '' ) &&
+				! self::is_unchanged_feed_result( $processing_result )
+			) {
+				return $processing_result;
+			}
+		}
+
+		// A failed or rejected attempt does not describe the feed Pinterest compared against, so keep the newest result.
+		return $processing_results[0];
+	}
+
+	/**
+	 * Whether Pinterest skipped the given processing result because the feed had not changed.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array<string, mixed> $processing_result A processing result.
+	 *
+	 * @return bool
+	 */
+	private static function is_unchanged_feed_result( array $processing_result ): bool {
+		if ( self::FEED_PROCESSING_STATUS_COMPLETED_EARLY === ( $processing_result['status'] ?? '' ) ) {
+			return true;
+		}
+
+		foreach ( array( 'validation_details', 'ingestion_details' ) as $details ) {
+			$warnings = $processing_result[ $details ]['warnings'] ?? array();
+			if ( is_array( $warnings ) && (int) ( $warnings['FETCH_SAME_SIGNATURE'] ?? 0 ) > 0 ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

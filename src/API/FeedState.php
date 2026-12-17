@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Endpoint returning the current state of the XML feed.
  *
  * @class   FeedState
- * @version 1.6.0
+ * @version x.x.x
  */
 class FeedState extends VendorAPI {
 
@@ -360,7 +360,8 @@ class FeedState extends VendorAPI {
 			return $result;
 		}
 
-		$recent_feed_processing_results = Feeds::get_feed_recent_processing_results( $feed_id );
+		$processing_results_history     = Feeds::get_feed_processing_results_history( $feed_id );
+		$recent_feed_processing_results = $processing_results_history[0] ?? array();
 		if ( empty( $recent_feed_processing_results ) ) {
 			$status       = 'error';
 			$status_label = esc_html__(
@@ -373,7 +374,11 @@ class FeedState extends VendorAPI {
 			$status_label      = self::map_status_into_label( $processing_status );
 			$extra_info        = self::map_status_into_extra_info( $recent_feed_processing_results );
 		}
-		$result['overview'] = Pinterest\FeedStatusService::get_processing_result_overview_stats( $recent_feed_processing_results );
+		// When Pinterest skipped the newest update because the feed had not changed, the counts come from
+		// the last update that processed the feed items, as the issues table does (see FeedIssues).
+		$result['overview'] = Pinterest\FeedStatusService::get_processing_result_overview_stats(
+			Feeds::get_last_processed_result( $processing_results_history )
+		);
 
 		$result['workflow'][] = array(
 			'label'        => esc_html__( 'Remote sync status', 'pinterest-for-woocommerce' ),

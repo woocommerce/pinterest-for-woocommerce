@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Show the issues and counts of Pinterest's last full catalog update on the Catalog page when Pinterest skips an update because the product feed has not changed.

@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Endpoint returning the product-level issues of the XML feed.
  *
  * @class   FeedIssues
- * @version 1.4.7
+ * @version x.x.x
  */
 class FeedIssues extends VendorAPI {
 
@@ -53,8 +53,12 @@ class FeedIssues extends VendorAPI {
 			return array( 'lines' => array() );
 		}
 
-		$results = Pinterest\Feeds::get_feed_recent_processing_results( $feed_id );
-		if ( empty( $results ) ) {
+		// Pinterest ends the ingestion early, without item issues, when the feed has not changed,
+		// so read the item issues of the last result that processed the feed items.
+		$results = Pinterest\Feeds::get_last_processed_result(
+			Pinterest\Feeds::get_feed_processing_results_history( $feed_id )
+		);
+		if ( empty( $results['id'] ) ) {
 			return array( 'lines' => array() );
 		}
 
