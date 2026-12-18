@@ -47,6 +47,9 @@ class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 		}
 		ShippingHelpers::cleanup();
 		remove_action( 'woocommerce_flat_rate_shipping_add_rate', array( static::class, 'throwExceptionDuringAddRate' ), 10 );
+		remove_filter( 'woocommerce_product_needs_shipping', '__return_false' );
+		remove_filter( 'woocommerce_product_needs_shipping', '__return_true' );
+		remove_filter( 'woocommerce_product_needs_shipping', array( static::class, 'throwExceptionDuringNeedsShipping' ) );
 
 		// testCatchException replaces the logger.
 		Logger::$logger = null;
@@ -112,6 +115,175 @@ class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 			</g:shipping>";
 
 		$this->assertEquals( $expected, $xml );
+	}
+
+	/**
+	 * A virtual product does not ship, so the feed has no shipping for it.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testVirtualProductHasNoShipping() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			array(
+				array( 'US', 'country' ),
+			)
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		$product = end( $this->products );
+		$product->set_virtual( true );
+		$product->save();
+
+		$xml = $this->ProductsXmlFeed__get_property_g_shipping( $product );
+		$this->assertEquals( '', $xml );
+	}
+
+	/**
+	 * A virtual variation has no shipping, while a sibling variation that ships keeps it.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testVirtualVariationHasNoShipping() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			array(
+				array( 'US', 'country' ),
+			)
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		$variable_product = WC_Helper_Product::create_variation_product( new WC_Product_Variable() );
+		$this->products[] = $variable_product;
+		$children         = $variable_product->get_children();
+
+		$virtual_variation = wc_get_product( $children[0] );
+		$virtual_variation->set_virtual( true );
+		$virtual_variation->save();
+
+		$xml = $this->ProductsXmlFeed__get_property_g_shipping( $virtual_variation );
+		$this->assertEquals( '', $xml );
+
+		$xml      = $this->ProductsXmlFeed__get_property_g_shipping( wc_get_product( $children[1] ) );
+		$expected = '<g:shipping>
+				<g:country>US</g:country>
+				<g:service>Flat rate</g:service>
+				<g:price>15.00 USD</g:price>
+			</g:shipping>';
+
+		$this->assertEquals( $expected, $xml );
+	}
+
+	/**
+	 * A physical product that the woocommerce_product_needs_shipping filter marks as not shipping has no shipping.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testNeedsShippingFilterRemovesShippingFromPhysicalProduct() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			array(
+				array( 'US', 'country' ),
+			)
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		add_filter( 'woocommerce_product_needs_shipping', '__return_false' );
+
+		$xml = $this->ProductsXmlFeed__get_property_g_shipping( end( $this->products ) );
+		$this->assertEquals( '', $xml );
+	}
+
+	/**
+	 * A virtual product that the woocommerce_product_needs_shipping filter marks as shipping keeps its shipping.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testNeedsShippingFilterKeepsShippingForVirtualProduct() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			array(
+				array( 'US', 'country' ),
+			)
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		$product = end( $this->products );
+		$product->set_virtual( true );
+		$product->save();
+
+		add_filter( 'woocommerce_product_needs_shipping', '__return_true' );
+
+		$xml      = $this->ProductsXmlFeed__get_property_g_shipping( $product );
+		$expected = '<g:shipping>
+				<g:country>US</g:country>
+				<g:service>Flat rate</g:service>
+				<g:price>15.00 USD</g:price>
+			</g:shipping>';
+
+		$this->assertEquals( $expected, $xml );
+	}
+
+	/**
+	 * An exception thrown by a woocommerce_product_needs_shipping callback is logged and leaves the product without shipping.
+	 *
+	 * @group feed
+	 * @group shipping
+	 */
+	public function testCatchExceptionFromNeedsShippingFilter() {
+		$zone = ShippingHelpers::createZoneWithLocations(
+			array(
+				array( 'US', 'country' ),
+			)
+		);
+		ShippingHelpers::addFlatRateShippingMethodToZone( $zone );
+
+		add_filter( 'woocommerce_product_needs_shipping', array( static::class, 'throwExceptionDuringNeedsShipping' ) );
+
+		// Enable logging.
+		Pinterest_For_WooCommerce()::save_setting( 'enable_debug_logging', true );
+
+		/**
+		 * Mock logger object that will catch any logged messages.
+		 */
+		$mock_logger = new class() {
+
+			/**
+			 * Last logged message.
+			 *
+			 * @var string
+			 */
+			public static $message = '';
+
+			/**
+			 * Store the logged message.
+			 *
+			 * @param string $level Log level.
+			 * @param string $msg   Message.
+			 */
+			public function log( $level, $msg ) {
+				self::$message = $msg;
+			}
+		};
+
+		Logger::$logger = $mock_logger;
+
+		$xml = $this->ProductsXmlFeed__get_property_g_shipping( end( $this->products ) );
+		$this->assertEquals( '', $xml );
+
+		$this->assertEquals(
+			"There was an error in shipping information generation for the feed file:\nNeeds shipping check failed.",
+			$mock_logger::$message
+		);
+	}
+
+	/**
+	 * Throw from a woocommerce_product_needs_shipping callback.
+	 *
+	 * @throws Exception Always.
+	 */
+	public static function throwExceptionDuringNeedsShipping() {
+		throw new Exception( 'Needs shipping check failed.' );
 	}
 
 	/**
