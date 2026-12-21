@@ -15,7 +15,7 @@ use WP_UnitTestCase;
 /**
  * Tests the Feeds class.
  *
- * @version 1.6.0
+ * @version x.x.x
  */
 class FeedsTest extends WP_UnitTestCase {
 
@@ -541,5 +541,169 @@ class FeedsTest extends WP_UnitTestCase {
 			);
 		}
 		return $response;
+	}
+
+	/**
+	 * The history asks Pinterest for the recent processing results and keeps only result arrays.
+	 *
+	 * @return void
+	 */
+	public function test_feed_processing_results_history_requests_recent_results() {
+		$feed_id       = uniqid();
+		$requested_url = '';
+		add_filter(
+			'pre_http_request',
+			function ( $response, $parsed_args, $url ) use ( $feed_id, &$requested_url ) {
+				if ( str_contains( $url, "catalogs/feeds/{$feed_id}/processing_results" ) ) {
+					$requested_url = $url;
+					return self::response(
+						array(
+							'items' => array(
+								self::result( 'newest', 'COMPLETED_EARLY' ),
+								'not a result',
+								self::result( 'older', 'COMPLETED' ),
+							),
+						)
+					);
+				}
+				return $response;
+			},
+			10,
+			3
+		);
+
+		$history = Feeds::get_feed_processing_results_history( $feed_id );
+
+		$this->assertStringContainsString( 'ad_account_id=114141241212', $requested_url );
+		$this->assertStringContainsString( 'page_size=25', $requested_url );
+		$this->assertSame( array( 'newest', 'older' ), array_column( $history, 'id' ) );
+	}
+
+	/**
+	 * A failed request, an empty body or a response without items gives an empty history.
+	 *
+	 * @return void
+	 */
+	public function test_feed_processing_results_history_is_empty_without_results() {
+		$failing_feed_id    = uniqid();
+		$empty_feed_id      = uniqid();
+		$empty_body_feed_id = uniqid();
+		add_filter(
+			'pre_http_request',
+			function ( $response, $parsed_args, $url ) use ( $failing_feed_id, $empty_feed_id, $empty_body_feed_id ) {
+				if ( str_contains( $url, "catalogs/feeds/{$failing_feed_id}/processing_results" ) ) {
+					return self::response(
+						array(
+							'code'    => 1,
+							'message' => 'Server error',
+						),
+						500
+					);
+				}
+				if ( str_contains( $url, "catalogs/feeds/{$empty_feed_id}/processing_results" ) ) {
+					return self::response( array( 'items' => 'unexpected' ) );
+				}
+				if ( str_contains( $url, "catalogs/feeds/{$empty_body_feed_id}/processing_results" ) ) {
+					return array_merge( self::response( array() ), array( 'body' => '' ) );
+				}
+				return $response;
+			},
+			10,
+			3
+		);
+
+		$this->assertSame( array(), Feeds::get_feed_processing_results_history( $failing_feed_id ) );
+		$this->assertSame( array(), Feeds::get_feed_processing_results_history( $empty_feed_id ) );
+		$this->assertSame( array(), Feeds::get_feed_processing_results_history( $empty_body_feed_id ) );
+	}
+
+	/**
+	 * The last processed result is the newest one Pinterest did not end early.
+	 *
+	 * @dataProvider processing_results_histories
+	 *
+	 * @param array  $history     Processing results, newest first.
+	 * @param string $expected_id Expected result ID, or an empty string for an empty result.
+	 * @return void
+	 */
+	public function test_get_last_processed_result( array $history, string $expected_id ) {
+		$result = Feeds::get_last_processed_result( $history );
+
+		$this->assertSame( $expected_id, $result['id'] ?? '' );
+	}
+
+	/**
+	 * Processing results histories and the ID of the result that processed the feed items.
+	 *
+	 * @return array
+	 */
+	public function processing_results_histories(): array {
+		return array(
+			'newest result processed'           => array(
+				array( self::result( 'a', 'COMPLETED' ), self::result( 'b', 'COMPLETED' ) ),
+				'a',
+			),
+			'skips results completed early'     => array(
+				array(
+					self::result( 'a', 'COMPLETED_EARLY' ),
+					self::result( 'b', 'COMPLETED_EARLY' ),
+					self::result( 'c', 'COMPLETED' ),
+					self::result( 'd', 'COMPLETED' ),
+				),
+				'c',
+			),
+			'prefers the last completed result' => array(
+				array(
+					self::result( 'a', 'COMPLETED_EARLY' ),
+					self::result( 'b', 'FAILED' ),
+					self::result( 'c', 'COMPLETED' ),
+				),
+				'c',
+			),
+			'skips failed results'              => array(
+				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'FAILED' ) ),
+				'a',
+			),
+			'keeps a newest failed result'      => array(
+				array( self::result( 'a', 'FAILED' ), self::result( 'b', 'COMPLETED' ) ),
+				'a',
+			),
+			'same signature warning is skipped' => array(
+				array(
+					self::result( 'a', 'COMPLETED', array( 'FETCH_SAME_SIGNATURE' => 1 ) ),
+					self::result( 'b', 'COMPLETED', array( 'FETCH_SAME_SIGNATURE' => 0 ) ),
+				),
+				'b',
+			),
+			'missing status is not completed'   => array(
+				array( self::result( 'a', 'COMPLETED_EARLY' ), array( 'id' => 'b' ) ),
+				'a',
+			),
+			'falls back to the newest result'   => array(
+				array( self::result( 'a', 'COMPLETED_EARLY' ), self::result( 'b', 'COMPLETED_EARLY' ) ),
+				'a',
+			),
+			'skips entries that are not arrays' => array(
+				array( self::result( 'a', 'COMPLETED_EARLY' ), 'not a result', self::result( 'c', 'COMPLETED' ) ),
+				'c',
+			),
+			'empty history'                     => array( array(), '' ),
+		);
+	}
+
+	/**
+	 * Builds a processing result.
+	 *
+	 * @param string $id       Processing result ID.
+	 * @param string $status   Processing status.
+	 * @param array  $warnings Validation warning counts by code.
+	 * @return array
+	 */
+	private static function result( string $id, string $status, array $warnings = array() ): array {
+		return array(
+			'id'                 => $id,
+			'status'             => $status,
+			'validation_details' => array( 'warnings' => $warnings ),
+		);
 	}
 }
