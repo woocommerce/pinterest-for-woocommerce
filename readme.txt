@@ -95,10 +95,12 @@ Release and roadmap notes available on the [WooCommerce Developers Blog](https:/
 
 = 1.7.0 - 2026-12-21 =
 * Add - Support WooCommerce Composite Products prices in the feed, Rich Pins and tracking.
+* Fix - Hash the lowercase customer email for the Conversions API and Pinterest tag Enhanced Match, so emails typed with capital letters still match.
 * Fix - Leave virtual products and variations out of shipping in the Pinterest product feed.
 * Fix - Prevent failed Pinterest reconnects from sending conversion events with missing credentials or an old advertiser.
-* Fix - Hash the lowercase customer email for the Conversions API and Pinterest tag Enhanced Match, so emails typed with capital letters still match.
-* Tweak - Declared compatibility with WordPress 7.2 and WooCommerce 11.4, and raised the minimum WooCommerce version to 11.2.
+* Tweak - Bump WooCommerce minimum supported version to 11.2.
+* Tweak - Bump WooCommerce "tested up to" version to 11.4.
+* Tweak - Bump WordPress "tested up to" version to 7.2.
 
 = 1.6.4 - 2026-11-16 =
 * Fix - Remove the untested WooCommerce version warning for Pinterest while preserving required compatibility checks.
