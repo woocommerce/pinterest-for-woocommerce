@@ -305,6 +305,7 @@ if ( ! class_exists( 'Pinterest_For_Woocommerce' ) ) :
 
 			add_action( 'init', array( $this, 'init' ), 0 );
 			PageVisit::init_hooks();
+			Pinterest\Tracking\ConversionsQueue::init_hooks();
 
 			// ActionScheduler is activated on init 1 so lets make sure we are updating after that.
 			add_action( 'init', array( $this, 'maybe_update_plugin' ), 5 );
@@ -1006,6 +1007,7 @@ if ( ! class_exists( 'Pinterest_For_Woocommerce' ) ) :
 			// Cancel scheduled jobs.
 			Pinterest\ProductSync::cancel_jobs();
 			Heartbeat::cancel_jobs();
+			Pinterest\Tracking\ConversionsQueue::clear();
 		}
 
 		/**
