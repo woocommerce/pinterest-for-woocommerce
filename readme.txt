@@ -99,7 +99,6 @@ Release and roadmap notes available on the [WooCommerce Developers Blog](https:/
 * Fix - Prevent failed Pinterest reconnects from sending conversion events with missing credentials or an old advertiser.
 * Fix - Hash the lowercase customer email for the Conversions API and Pinterest tag Enhanced Match, so emails typed with capital letters still match.
 * Tweak - Declared compatibility with WordPress 7.2 and WooCommerce 11.4, and raised the minimum WooCommerce version to 11.2.
-* Dev - Remove duplicate unit tests and test MPN escaping through the feed item.
 
 = 1.6.4 - 2026-11-16 =
 * Fix - Remove the untested WooCommerce version warning for Pinterest while preserving required compatibility checks.
