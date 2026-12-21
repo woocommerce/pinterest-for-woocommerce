@@ -257,6 +257,8 @@ class SavedDataTest extends WP_UnitTestCase {
 		$product = new \WC_Product_Simple();
 		$product->set_name( 'Persisted conversion product' );
 		$product->set_regular_price( '24.00' );
+		$category = wp_insert_term( 'Persisted category', 'product_cat' );
+		$product->set_category_ids( array( $category['term_id'] ) );
 		$product->save();
 		$order = wc_create_order();
 		$order->set_currency( 'EUR' );
@@ -289,9 +291,11 @@ class SavedDataTest extends WP_UnitTestCase {
 				'content_ids' => array( (string) $product->get_id() ),
 				'contents'    => array(
 					array(
-						'id'         => (string) $product->get_id(),
-						'item_price' => '19.5',
-						'quantity'   => 2,
+						'id'            => (string) $product->get_id(),
+						'item_price'    => '19.5',
+						'quantity'      => 2,
+						'item_name'     => 'Persisted conversion product',
+						'item_category' => 'Persisted category',
 					),
 				),
 				'num_items'   => 2,

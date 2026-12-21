@@ -10,6 +10,7 @@ namespace Automattic\WooCommerce\Pinterest\Tracking;
 
 use Automattic\WooCommerce\Pinterest\Logger;
 use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
+use Automattic\WooCommerce\Pinterest\Product\ProductTerms;
 use Automattic\WooCommerce\Pinterest\Tracking;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\None;
 use Automattic\WooCommerce\Pinterest\Tracking\Data\Product;
@@ -311,6 +312,31 @@ class PageVisit {
 	}
 
 	/**
+	 * Whether the product and its parent can be included in a public PageVisit.
+	 *
+	 * Check stored protection because the rendered Tag can be cached and shared
+	 * across visitors, even when the current visitor has unlocked the product.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param \WC_Product $product Visited product.
+	 *
+	 * @return bool
+	 */
+	private static function can_report_product( \WC_Product $product ): bool {
+		if ( 'publish' !== $product->get_status()
+			|| '' !== get_post_field( 'post_password', $product->get_id(), 'raw' ) ) {
+			return false;
+		}
+
+		$parent_id = $product->get_parent_id();
+		return ! $parent_id || (
+			'publish' === get_post_status( $parent_id ) &&
+			'' === get_post_field( 'post_password', $parent_id, 'raw' )
+		);
+	}
+
+	/**
 	 * Logs why a beacon was dropped.
 	 *
 	 * @since 1.5.1
@@ -373,13 +399,18 @@ class PageVisit {
 	/**
 	 * Builds the common product data for Tag and CAPI PageVisit events.
 	 *
+	 * Both the rendered Tag and the beacon use a generic visit when the product
+	 * or its parent is unpublished or password protected.
+	 *
+	 * @since x.x.x Reports restricted products as a generic page visit.
+	 *
 	 * @param string                 $event_id Browser-generated event ID, if available.
 	 * @param \WC_Product|false|null $product  Visited product, if available.
 	 *
 	 * @return Product|None PageVisit event data.
 	 */
 	public static function get_product_event_data( string $event_id, $product ) {
-		if ( ! $product instanceof \WC_Product ) {
+		if ( ! $product instanceof \WC_Product || ! self::can_report_product( $product ) ) {
 			return new None( $event_id );
 		}
 
@@ -387,8 +418,8 @@ class PageVisit {
 			$event_id,
 			$product->get_id(),
 			$product->get_name(),
-			wc_get_product_category_list( $product instanceof \WC_Product_Variation ? $product->get_parent_id() : $product->get_id() ),
-			'brand',
+			ProductTerms::get_category_list( $product ),
+			ProductTerms::get_brand_text( $product ),
 			ProductPrice::get_price( $product, ProductPrice::CONTEXT_PAGE_VISIT ),
 			get_woocommerce_currency(),
 			1
