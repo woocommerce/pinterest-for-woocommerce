@@ -13,7 +13,7 @@
  * times the minimum, so a test fails when code reads the maximum instead. The
  * container price stays empty, as on a composite priced by its components.
  *
- * @version x.x.x
+ * @version 1.7.0
  */
 class CompositeProductStub extends WC_Product_Simple {
 

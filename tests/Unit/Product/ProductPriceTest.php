@@ -11,7 +11,7 @@ use WC_Unit_Test_Case;
 /**
  * Product prices sent to Pinterest.
  *
- * @version x.x.x
+ * @version 1.7.0
  */
 class ProductPriceTest extends WC_Unit_Test_Case {
 

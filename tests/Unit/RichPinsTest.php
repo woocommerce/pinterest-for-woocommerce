@@ -11,7 +11,7 @@ use WP_UnitTestCase;
 /**
  * Rich Pins product-password access tests.
  *
- * @version x.x.x
+ * @version 1.7.0
  */
 class RichPinsTest extends WP_UnitTestCase {
 
