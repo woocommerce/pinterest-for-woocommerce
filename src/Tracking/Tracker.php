@@ -15,7 +15,7 @@ use Throwable;
  * Interface for Pinterest tracker implementations.
  *
  * @class   Tracker
- * @version x.x.x
+ * @version 1.7.0
  */
 abstract class Tracker {
 

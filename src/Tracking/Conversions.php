@@ -23,7 +23,7 @@ use Throwable;
  * Pinterest Conversions API support.
  *
  * @class   Conversions
- * @version x.x.x
+ * @version 1.7.0
  */
 class Conversions extends Tracker {
 

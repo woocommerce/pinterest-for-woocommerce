@@ -15,7 +15,7 @@ use Exception;
 /**
  * Feed XML file shipping column generation test class.
  *
- * @version x.x.x
+ * @version 1.7.0
  */
 class Pinterest_Test_Shipping_Feed extends WC_Unit_Test_Case {
 

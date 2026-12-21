@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class adding RichPins support.
  *
  * @class   RichPins
- * @version x.x.x
+ * @version 1.7.0
  */
 class RichPins {
 

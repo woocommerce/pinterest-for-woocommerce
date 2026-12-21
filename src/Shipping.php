@@ -31,7 +31,7 @@ use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
  *
  * @class   Shipping
  * @since   1.0.5
- * @version x.x.x
+ * @version 1.7.0
  */
 class Shipping {
 

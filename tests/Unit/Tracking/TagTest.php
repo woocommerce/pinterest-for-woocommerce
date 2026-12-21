@@ -7,7 +7,7 @@ use Pinterest_For_Woocommerce;
 /**
  * Tests the Tag tracker class.
  *
- * @version x.x.x
+ * @version 1.7.0
  */
 class TagTest extends \WP_UnitTestCase {
 

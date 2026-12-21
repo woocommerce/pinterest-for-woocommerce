@@ -17,7 +17,7 @@ use WP_UnitTestCase;
 /**
  * Tests plugin requirements and compatibility notices.
  *
- * @version x.x.x
+ * @version 1.7.0
  */
 class PluginRequirementsTest extends WP_UnitTestCase {
 
