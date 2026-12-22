@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Registers the endpoint to which we are returned to, after being authorized by Pinterest.
  *
  * @class   Auth
- * @version x.x.x
+ * @version 1.7.0
  */
 class Auth extends VendorAPI {
 

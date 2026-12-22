@@ -1,7 +1,7 @@
 {
   "name": "pinterest-for-woocommerce",
   "title": "Pinterest for WooCommerce",
-  "version": "1.6.4",
+  "version": "1.7.0",
   "description": "Pinterest for WooCommerce",
   "author": "WooCommerce",
   "license": "GPL-3.0-or-later",
@@ -198,6 +198,7 @@
     ]
   },
   "overrides": {
+    "websocket-driver": "0.8.0",
     "qs@^6.0.0": "^6.16.1",
     "@babel/runtime-corejs2@^7.0.0": "^7.26.10",
     "moment@^2.0.0": "^2.29.4",
@@ -228,9 +229,6 @@
     "katex": "0.18.2",
     "@wp-playground/storage": {
       "isomorphic-git": "1.38.10"
-    },
-    "sockjs": {
-      "websocket-driver": "^0.8.3"
     }
   }
 }

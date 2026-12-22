@@ -31,7 +31,7 @@ use Automattic\WooCommerce\Pinterest\Product\ProductPrice;
  *
  * @class   Shipping
  * @since   1.0.5
- * @version x.x.x
+ * @version 1.7.0
  */
 class Shipping {
 
@@ -58,6 +58,12 @@ class Shipping {
 		 * Catch everything and log. This is a safety measure for unpredicted behavior.
 		 */
 		try {
+			// Like the cart, leave products that do not ship (e.g. virtual products and variations) out of shipping.
+			// The check runs the woocommerce_product_needs_shipping filter, so it stays inside the try block.
+			if ( ! $product->needs_shipping() ) {
+				return $info;
+			}
+
 			$shipping_zones = self::get_shipping_zones();
 
 			foreach ( $shipping_zones as $zone ) {

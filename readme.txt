@@ -2,11 +2,11 @@
 Contributors: automattic, pinterest, woocommerce
 Tags: pinterest, woocommerce, marketing, product catalog feed, pixel
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-WC requires at least: 11.1
-WC tested up to: 11.3
-Stable tag: 1.6.4
+WC requires at least: 11.2
+WC tested up to: 11.4
+Stable tag: 1.7.0
 License: GNU General Public License v3.0
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -65,7 +65,7 @@ Pinterest is a visual discovery engine people use to find inspiration for their 
 = Minimum Requirements =
 
 * WordPress 7.0 or greater
-* WooCommerce 11.1 or greater
+* WooCommerce 11.2 or greater
 * PHP version 7.4 or greater
 * MySQL version 5.6 or greater
 
@@ -92,6 +92,15 @@ Yes you can! Join in on our [GitHub repository](https://github.com/woocommerce/p
 Release and roadmap notes available on the [WooCommerce Developers Blog](https://developer.woocommerce.com/)
 
 == Changelog ==
+
+= 1.7.0 - 2026-12-21 =
+* Add - Support WooCommerce Composite Products prices in the feed, Rich Pins and tracking.
+* Fix - Hash the lowercase customer email for the Conversions API and Pinterest tag Enhanced Match, so emails typed with capital letters still match.
+* Fix - Leave virtual products and variations out of shipping in the Pinterest product feed.
+* Fix - Prevent failed Pinterest reconnects from sending conversion events with missing credentials or an old advertiser.
+* Tweak - Bump WooCommerce minimum supported version to 11.2.
+* Tweak - Bump WooCommerce "tested up to" version to 11.4.
+* Tweak - Bump WordPress "tested up to" version to 7.2.
 
 = 1.6.4 - 2026-11-16 =
 * Fix - Remove the untested WooCommerce version warning for Pinterest while preserving required compatibility checks.

@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * price, and an AddToCart of a composite reports the price of the configured
  * container and components in the cart.
  *
- * @since x.x.x
- * @version x.x.x
+ * @since 1.7.0
+ * @version 1.7.0
  */
 class ProductPrice {
 
@@ -60,7 +60,7 @@ class ProductPrice {
 	 * Composites are recognised by their type and composite price methods, so
 	 * this works without referencing a Composite Products class.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param mixed $product Product to check.
 	 *
@@ -81,7 +81,7 @@ class ProductPrice {
 	 * wc_get_price_to_display(). The page_visit and add_to_cart contexts always
 	 * get a number.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param WC_Product $product Product.
 	 * @param string     $context Where the price is used, one of the CONTEXT_* constants.
@@ -105,7 +105,7 @@ class ProductPrice {
 	 * price for them. Other products use their regular price, adjusted for
 	 * display.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param WC_Product $product Product.
 	 * @param string     $context Where the price is used, one of the CONTEXT_* constants.
@@ -137,7 +137,7 @@ class ProductPrice {
 	 * Composite Products' own is_on_sale() ignores sales on component products,
 	 * so the sale is decided by comparing the composite prices.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param WC_Product $product Composite product.
 	 * @param string     $context Where the prices are used, one of the CONTEXT_* constants.
@@ -165,7 +165,7 @@ class ProductPrice {
 	 * the display price of its components, per container. Other cart items use
 	 * the product's display price.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param WC_Product $product       Product that was added to the cart.
 	 * @param string     $cart_item_key Key of the cart item that was added.
@@ -188,7 +188,7 @@ class ProductPrice {
 	 * adjustments, because their container price is empty. Other products use
 	 * their price.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param WC_Product $product Product.
 	 *
@@ -210,7 +210,7 @@ class ProductPrice {
 	 * The page_visit and add_to_cart contexts always return a number, because
 	 * the events multiply the price by the quantity.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param mixed      $price         Price.
 	 * @param WC_Product $product       Product.
@@ -228,7 +228,7 @@ class ProductPrice {
 		 * ignored. An empty string leaves the price out of the feed and Rich Pins,
 		 * and is ignored for 'page_visit' and 'add_to_cart'.
 		 *
-		 * @since x.x.x
+		 * @since 1.7.0
 		 *
 		 * @param mixed       $price         Price.
 		 * @param \WC_Product $product       Product.
@@ -243,7 +243,7 @@ class ProductPrice {
 	/**
 	 * Applies the regular price filter, keeping the price when the filtered value is invalid.
 	 *
-	 * @since x.x.x
+	 * @since 1.7.0
 	 *
 	 * @param mixed      $price   Regular price.
 	 * @param WC_Product $product Product.
@@ -259,7 +259,7 @@ class ProductPrice {
 		 * that is neither numeric nor an empty string is ignored. An empty string
 		 * leaves the price out.
 		 *
-		 * @since x.x.x
+		 * @since 1.7.0
 		 *
 		 * @param mixed       $price   Regular price.
 		 * @param \WC_Product $product Product.
