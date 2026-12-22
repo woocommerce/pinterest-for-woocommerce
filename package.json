@@ -93,7 +93,7 @@
     "through2": "^4.0.2",
     "typescript": "^5.9.3",
     "underscore": "^1.9.1",
-    "vite": "^8.3.3",
+    "vite": "^8.3.8",
     "vitest": "^5.0.3"
   },
   "scripts": {
@@ -228,7 +228,7 @@
     "smol-toml": "1.9.0",
     "katex": "0.18.2",
     "@wp-playground/storage": {
-      "isomorphic-git": "1.38.6"
+      "isomorphic-git": "1.38.10"
     }
   }
 }
