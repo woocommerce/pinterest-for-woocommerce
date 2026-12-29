@@ -16,7 +16,7 @@ use WC_Helper_Product;
 /**
  * Tests the Tracking class.
  *
- * @version 1.7.0
+ * @version x.x.x
  */
 class TrackingTest extends \WP_UnitTestCase {
 
@@ -721,6 +721,49 @@ class TrackingTest extends \WP_UnitTestCase {
 		$this->assertEqualsWithDelta( 20.0, (float) $captured->get_price(), 0.0001 );
 		$this->assertSame( 2, $items[0]->get_quantity() );
 		$this->assertEqualsWithDelta( 10.0, (float) $items[0]->get_price(), 0.0001 );
+	}
+
+	/**
+	 * Tests that an unpaid order sends no checkout event until it is paid.
+	 *
+	 * @dataProvider provide_unpaid_order_statuses
+	 *
+	 * @param string $status Order status.
+	 */
+	public function test_checkout_waits_until_an_unpaid_order_is_paid( string $status ) {
+		$order = wc_create_order( array( 'status' => $status ) );
+
+		$events  = array();
+		$tracker = $this->createMock( Tracker::class );
+		$tracker->method( 'track_event' )
+			->willReturnCallback(
+				function ( $event_name ) use ( &$events ) {
+					$events[] = $event_name;
+				}
+			);
+
+		$tracking = new Tracking( array( $tracker ) );
+		$tracking->handle_checkout( $order->get_id() );
+
+		$this->assertSame( array(), $events );
+
+		$order->set_status( 'processing' );
+		$order->save();
+		$tracking->handle_checkout( $order->get_id() );
+
+		$this->assertSame( array( Tracking::EVENT_CHECKOUT ), $events );
+	}
+
+	/**
+	 * Statuses of orders that were not paid.
+	 *
+	 * @return array[]
+	 */
+	public function provide_unpaid_order_statuses(): array {
+		return array(
+			'failed'    => array( 'failed' ),
+			'cancelled' => array( 'cancelled' ),
+		);
 	}
 
 	/**

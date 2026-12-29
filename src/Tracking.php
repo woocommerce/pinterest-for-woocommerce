@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class Tracker responsible for hooking into system events.
  *
  * @class   Tracking
- * @version 1.7.0
+ * @version x.x.x
  */
 class Tracking {
 
@@ -460,6 +460,11 @@ class Tracking {
 	public function handle_checkout( $order_id ) {
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
+			return;
+		}
+
+		// WooCommerce shows the order confirmation for a declined payment too.
+		if ( $order->has_status( array( 'failed', 'cancelled' ) ) ) {
 			return;
 		}
 

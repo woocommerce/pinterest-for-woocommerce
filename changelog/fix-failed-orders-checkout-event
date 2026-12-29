@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Do not send a Checkout event to Pinterest for failed and cancelled orders.
